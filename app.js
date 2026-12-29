@@ -398,28 +398,89 @@ window.renderAll = function() {
     renderNews(allNews);
 };
 
-function renderHero(item) {
+let heroSlideIdx = 0;
+let heroSlidesList = [];
+let heroAutoTimer = null;
+
+function renderHero(items) {
     const sec = document.getElementById("heroSec");
     if (!sec) return;
-    if (!item) {
-        sec.innerHTML = `<div style="padding:36px 24px;border-radius:16px;background:linear-gradient(135deg,#1b0b10,#12141c);border:1px solid rgba(255,255,255,0.1);text-align:center;">
-            <h1 style="font-size:26px;font-weight:900;margin-bottom:8px;">Welcome to NolanHub 🎬🎵</h1>
+    heroSlidesList = Array.isArray(items) ? items : (items ? [items] : []);
+
+    if (!heroSlidesList.length) {
+        sec.innerHTML = `<div style="padding:44px 24px;border-radius:18px;background:linear-gradient(135deg,#1b0b10,#12141c);border:1px solid rgba(255,255,255,0.1);text-align:center;">
+            <h1 style="font-size:28px;font-weight:900;margin-bottom:8px;">Welcome to NolanHub 🎬🎵</h1>
             <p style="color:#9ca3af;font-size:14px;">Translated movies, series, music & entertainment news in Full HD!</p>
         </div>`;
         return;
     }
-    sec.innerHTML = `<div style="position:relative;border-radius:18px;overflow:hidden;min-height:360px;background:#12141c url('${item.image}') center/cover no-repeat;display:flex;align-items:flex-end;border:1px solid rgba(255,255,255,0.12);">
-        <div style="position:absolute;inset:0;background:linear-gradient(0deg,#08090c 5%,rgba(8,9,12,0.65) 55%,rgba(8,9,12,0.15) 100%);"></div>
-        <div style="position:relative;z-index:2;padding:26px;max-width:650px;">
-            <span style="background:#e50914;color:#fff;font-size:11px;font-weight:800;padding:4px 10px;border-radius:6px;">🔥 FEATURED • ${item.genre || "HD"} • ${item.creator || "Translated"}</span>
-            <h1 style="font-size:32px;font-weight:900;margin:10px 0 8px;">${item.title}</h1>
-            <div style="display:flex;gap:10px;margin-top:14px;">
-                <button class="btn-red" style="padding:11px 22px;font-size:14px;" onclick="openMediaDetails('${item.id}', 0)">▶ Watch Now</button>
-                <button class="btn-dark" style="padding:11px 16px;font-size:14px;" onclick="toggleFavorite('${item.id}')">❤️ Favorite</button>
+
+    if (heroSlideIdx >= heroSlidesList.length) heroSlideIdx = 0;
+    const item = heroSlidesList[heroSlideIdx];
+    const partsCount = Array.isArray(item.parts) ? item.parts.length : 1;
+
+    sec.innerHTML = `
+        <div style="position:relative;border-radius:18px;overflow:hidden;min-height:clamp(330px, 48vw, 450px);background:#12141c url('${item.image}') center 20%/cover no-repeat;display:flex;align-items:flex-end;border:1px solid rgba(255,255,255,0.14);box-shadow:0 20px 50px rgba(0,0,0,0.85);transition:background-image 0.45s ease;">
+            <div style="position:absolute;inset:0;background:linear-gradient(0deg, #08090c 6%, rgba(8,9,12,0.75) 45%, rgba(8,9,12,0.15) 100%);"></div>
+            <div style="position:absolute;inset:0;background:linear-gradient(90deg, rgba(8,9,12,0.88) 0%, rgba(8,9,12,0.2) 60%, transparent 100%);"></div>
+
+            ${heroSlidesList.length > 1 ? `
+                <button onclick="prevHeroSlide()" aria-label="Previous" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);z-index:4;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,0.6);color:#fff;border:1px solid rgba(255,255,255,0.2);font-size:18px;cursor:pointer;">‹</button>
+                <button onclick="nextHeroSlide()" aria-label="Next" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);z-index:4;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,0.6);color:#fff;border:1px solid rgba(255,255,255,0.2);font-size:18px;cursor:pointer;">›</button>
+            ` : ""}
+
+            <div style="position:relative;z-index:3;padding:clamp(18px, 4vw, 34px);max-width:680px;width:100%;">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                    <span style="background:#e50914;color:#fff;font-size:11px;font-weight:900;padding:4px 10px;border-radius:6px;">🔥 #${heroSlideIdx + 1} TRENDING</span>
+                    ${item.genre ? `<span style="background:rgba(255,255,255,0.14);color:#fff;font-size:11px;font-weight:800;padding:4px 10px;border-radius:6px;">${item.genre}</span>` : ""}
+                    <span style="background:rgba(245,158,11,0.2);color:#fbbf24;border:1px solid rgba(245,158,11,0.4);font-size:11px;font-weight:800;padding:3px 9px;border-radius:6px;">HD 1080P</span>
+                </div>
+
+                <h1 style="font-size:clamp(22px, 4vw, 38px);font-weight:900;color:#fff;line-height:1.15;margin-bottom:8px;text-shadow:0 4px 16px rgba(0,0,0,0.9);">${item.title}</h1>
+
+                <div style="font-size:13px;color:#d1d5db;margin-bottom:16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                    <span>🎙️ <strong style="color:#fff;">${item.creator || "Translated"}</strong></span>
+                    <span>•</span>
+                    <span>${item.type === "series" ? `📺 ${partsCount} Episodes` : (partsCount > 1 ? `🎬 ${partsCount} Parts` : "🎬 Full Movie")}</span>
+                    <span>•</span>
+                    <span>👁 ${item.views || 0} views</span>
+                </div>
+
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                    <button class="btn-red" style="padding:11px 24px;font-size:14px;border-radius:10px;box-shadow:0 6px 20px rgba(229,9,20,0.45);" onclick="openMediaDetails('${item.id}', 0)">▶ Watch Now</button>
+                    <button class="btn-dark" style="padding:11px 18px;font-size:14px;border-radius:10px;" onclick="toggleFavorite('${item.id}')">❤️ My List</button>
+                </div>
             </div>
+
+            ${heroSlidesList.length > 1 ? `
+                <div style="position:absolute;bottom:16px;right:20px;z-index:4;display:flex;gap:6px;">
+                    ${heroSlidesList.map((_, i) => `<span onclick="heroSlideIdx=${i};renderHero(heroSlidesList)" style="height:8px;width:${i === heroSlideIdx ? '24px' : '8px'};border-radius:6px;background:${i === heroSlideIdx ? '#e50914' : 'rgba(255,255,255,0.4)'};cursor:pointer;transition:0.25s;"></span>`).join("")}
+                </div>
+            ` : ""}
         </div>
-    </div>`;
+    `;
+
+    if (!heroAutoTimer && heroSlidesList.length > 1) {
+        heroAutoTimer = setInterval(() => {
+            if (heroSlidesList.length > 1 && !document.hidden) {
+                heroSlideIdx = (heroSlideIdx + 1) % heroSlidesList.length;
+                renderHero(heroSlidesList);
+            }
+        }, 5500);
+    }
 }
+
+window.nextHeroSlide = function() {
+    if (!heroSlidesList.length) return;
+    heroSlideIdx = (heroSlideIdx + 1) % heroSlidesList.length;
+    renderHero(heroSlidesList);
+};
+
+window.prevHeroSlide = function() {
+    if (!heroSlidesList.length) return;
+    heroSlideIdx = (heroSlideIdx - 1 + heroSlidesList.length) % heroSlidesList.length;
+    renderHero(heroSlidesList);
+};
 
 function renderTop10(items) {
     const sec = document.getElementById("top10Sec");
