@@ -1,5 +1,5 @@
-/* === NOLANHUB PRO: AUTH (NAME + PASSWORD), TIME TRACKER & ADMIN DASHBOARD === */
-const DB_URL = "https://" + "firebaseio.com";
+/* === NOLANHUB PRO 2.0: USER ACTIVITY DASHBOARD + FULL ADMIN PANEL (100% ENGLISH) === */
+const DB_URL = "https://" + "nolanhub-9b543-default-rtdb" + ".firebaseio.com";
 const ADMIN_USER = "Nolan";
 const ADMIN_PASS = "nolan2027";
 
@@ -9,27 +9,27 @@ let allUsers = [];
 let currentUser = JSON.parse(localStorage.getItem("nhCurrentUser") || "null");
 let isRegisterMode = false;
 let activeInterpreter = "ALL";
+let adminTab = "dashboard";
 
 function isSuperAdmin() {
     return currentUser && currentUser.username.toLowerCase() === ADMIN_USER.toLowerCase() && currentUser.isAdmin === true;
 }
 
-// 1. AUTHENTICATION (IZINA NA PASSWORD GUSA)
+// 1. AUTHENTICATION (USERNAME & PASSWORD ONLY)
 window.toggleAuthMode = function() {
     isRegisterMode = !isRegisterMode;
-    document.getElementById("authHeading").innerText = isRegisterMode ? "Kora Konti Nshya" : "Murakaza Neza";
-    document.getElementById("authSub").innerText = isRegisterMode ? "Andika izina n'ijambo ry'ibanga gusa" : "Injira muri konti yawe ya NolanHub";
-    document.getElementById("authSubmitBtn").innerText = isRegisterMode ? "Iyandikishe" : "Injira";
-    document.getElementById("authSwitchPrompt").innerText = isRegisterMode ? "Usanganywe konti?" : "Nta konti ufite?";
-    document.getElementById("authToggleBtn").innerText = isRegisterMode ? "🔑 Subira aho binjirira (Injira)" : "👤+ Iyandikishe";
+    document.getElementById("authHeading").innerText = isRegisterMode ? "Create Account" : "Welcome Back";
+    document.getElementById("authSub").innerText = isRegisterMode ? "Choose a username and password to join" : "Sign in to your NolanHub account";
+    document.getElementById("authSubmitBtn").innerText = isRegisterMode ? "Sign Up" : "Sign In";
+    document.getElementById("authSwitchPrompt").innerText = isRegisterMode ? "Already have an account?" : "Don't have an account?";
+    document.getElementById("authToggleBtn").innerText = isRegisterMode ? "🔑 Back to Sign In" : "👤+ Create Account";
 };
 
 window.handleAuthSubmit = async function() {
     const uname = (document.getElementById("authUserInp").value || "").trim();
     const pass = (document.getElementById("authPassInp").value || "").trim();
-    if (!uname || !pass) return alert("Andika izina ryawe n'ijambo ry'ibanga!");
+    if (!uname || !pass) return alert("Please enter both your username and password!");
 
-    // Kwinjira kwa Admin (Nolan / nolan2027)
     if (uname.toLowerCase() === ADMIN_USER.toLowerCase() && pass === ADMIN_PASS) {
         currentUser = { id: "admin_nolan", username: ADMIN_USER, isAdmin: true };
         localStorage.setItem("nhCurrentUser", JSON.stringify(currentUser));
@@ -44,13 +44,18 @@ window.handleAuthSubmit = async function() {
 
         if (isRegisterMode) {
             const exists = usersList.find(u => (u.username || "").toLowerCase() === uname.toLowerCase());
-            if (exists) return alert("Iryo zina ryamaze gufatwa! Hitamo irindi cyangwa ukande 'Injira'.");
+            if (exists) return alert("That username is already taken! Please choose another one or Sign In.");
 
             const newUser = {
                 username: uname,
                 password: pass,
                 secondsSpent: 0,
-                joinedAt: new Date().toLocaleString(),
+                moviesWatched: 0,
+                seriesWatched: 0,
+                songsPlayed: 0,
+                favorites: [],
+                recentActivity: [],
+                joinedAt: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
                 lastActive: Date.now()
             };
             const postRes = await fetch(DB_URL + "/users.json", { method: "POST", body: JSON.stringify(newUser) });
@@ -60,32 +65,35 @@ window.handleAuthSubmit = async function() {
             enterSite();
         } else {
             const found = usersList.find(u => (u.username || "").toLowerCase() === uname.toLowerCase() && u.password === pass);
-            if (!found) return alert("Izina cyangwa ijambo ry'ibanga sibyo! Niba uri mushya kanda 'Iyandikishe'.");
+            if (!found) return alert("Invalid username or password! Click 'Create Account' if you are new.");
             currentUser = { id: found.id, username: found.username, isAdmin: false };
             localStorage.setItem("nhCurrentUser", JSON.stringify(currentUser));
             enterSite();
         }
     } catch (e) {
-        alert("Habaye akabazo ka internet, ongera ugerageze.");
+        alert("Network error, please try again.");
     }
 };
 
 window.logoutUser = function() {
-    if (confirm("Uremeza gusohoka muri konti yawe (" + (currentUser?.username || "") + ")?")) {
+    if (confirm("Sign out of your account (" + (currentUser?.username || "") + ")?")) {
         localStorage.removeItem("nhCurrentUser");
         currentUser = null;
+        closeMainModal();
         document.getElementById("authOverlay").style.display = "flex";
     }
 };
 
 function enterSite() {
     document.getElementById("authOverlay").style.display = "none";
-    document.getElementById("userProfileBtn").innerText = "👤 " + currentUser.username;
+    const uBtn = document.getElementById("userProfileBtn");
+    uBtn.innerText = "👤 " + currentUser.username;
+    uBtn.onclick = function() { openUserDashboard(currentUser.id); };
     document.getElementById("adminDashBtn").style.display = isSuperAdmin() ? "inline-block" : "none";
     loadData();
 }
 
-// 2. LIVE USER TIME TRACKER (IBARA IGIHE BURI MUKIRIYA AMARA KURI NOLANHUB)
+// 2. LIVE USER TIME TRACKER (EVERY 15 SECONDS)
 setInterval(async () => {
     if (!currentUser || isSuperAdmin() || document.hidden) return;
     try {
@@ -114,80 +122,260 @@ async function loadData() {
         const [mRes, nRes, uRes] = await Promise.all([
             fetch(DB_URL + "/media.json"),
             fetch(DB_URL + "/news.json"),
-            isSuperAdmin() ? fetch(DB_URL + "/users.json") : Promise.resolve(null)
+            fetch(DB_URL + "/users.json")
         ]);
         const mData = await mRes.json();
         const nData = await nRes.json();
+        const uData = await uRes.json();
         allMedia = mData ? Object.keys(mData).map(k => ({ id: k, ...mData[k] })).reverse() : [];
         allNews = nData ? Object.keys(nData).map(k => ({ id: k, ...nData[k] })).reverse() : [];
-        if (uRes) {
-            const uData = await uRes.json();
-            allUsers = uData ? Object.keys(uData).map(k => ({ id: k, ...uData[k] })).reverse() : [];
-        }
+        allUsers = uData ? Object.keys(uData).map(k => ({ id: k, ...uData[k] })).reverse() : [];
     } catch (e) { console.error(e); }
     renderAll();
 }
 
-// 4. SUPER ADMIN DASHBOARD (KURI WOWE WENYINE)
-window.openAdminDashboard = async function() {
-    if (!isSuperAdmin()) return;
+// TRACK WATCHED & FAVORITES FOR EACH USER
+async function recordUserActivity(item) {
+    if (!currentUser || isSuperAdmin()) return;
+    try {
+        const res = await fetch(DB_URL + "/users/" + currentUser.id + ".json");
+        const u = await res.json();
+        if (!u) return;
+        const mWatched = (u.moviesWatched || 0) + (item.type === "movie" || !item.type ? 1 : 0);
+        const sWatched = (u.seriesWatched || 0) + (item.type === "series" ? 1 : 0);
+        const sPlayed = (u.songsPlayed || 0) + (item.type === "music" ? 1 : 0);
+        let rec = Array.isArray(u.recentActivity) ? u.recentActivity : [];
+        rec = [{ id: item.id, title: item.title, image: item.image, type: item.type || "movie" }, ...rec.filter(x => x.id !== item.id)].slice(0, 6);
+
+        await fetch(DB_URL + "/users/" + currentUser.id + ".json", {
+            method: "PATCH",
+            body: JSON.stringify({ moviesWatched: mWatched, seriesWatched: sWatched, songsPlayed: sPlayed, recentActivity: rec })
+        });
+    } catch (e) {}
+}
+
+window.toggleFavorite = async function(mediaId) {
+    if (!currentUser || isSuperAdmin()) return alert("Sign in with a user account to save favorites!");
+    try {
+        const res = await fetch(DB_URL + "/users/" + currentUser.id + "/favorites.json");
+        let favs = (await res.json()) || [];
+        if (!Array.isArray(favs)) favs = [];
+        if (favs.includes(mediaId)) {
+            favs = favs.filter(x => x !== mediaId);
+            alert("Removed from Favorites");
+        } else {
+            favs.push(mediaId);
+            alert("Added to Favorites ❤️");
+        }
+        await fetch(DB_URL + "/users/" + currentUser.id + "/favorites.json", { method: "PUT", body: JSON.stringify(favs) });
+    } catch (e) {}
+};
+
+// 4. USER PROFILE & ACTIVITY CARD (VISIBLE TO USER AND INSPECTABLE BY ADMIN)
+window.openUserDashboard = async function(userId, fromAdmin) {
+    if (isSuperAdmin() && userId === "admin_nolan") {
+        if (confirm("Sign out of NolanHub Admin?")) logoutUser();
+        return;
+    }
     await loadData();
+    const u = allUsers.find(x => x.id === userId);
+    if (!u) return;
+
     const now = Date.now();
-    const onlineCount = allUsers.filter(u => u.lastActive && (now - u.lastActive) < 45000).length;
+    const isOnline = u.lastActive && (now - u.lastActive) < 45000;
+    const favCount = Array.isArray(u.favorites) ? u.favorites.length : 0;
+    const recentList = Array.isArray(u.recentActivity) ? u.recentActivity : [];
+    const initial = (u.username || "U").charAt(0).toUpperCase();
 
     const modal = document.getElementById("mainModal");
     const body = document.getElementById("mainModalBody");
     body.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-            <h2 style="font-size:20px;font-weight:900;">📊 NolanHub Admin Dashboard</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+            ${fromAdmin ? `<button class="btn-dark" onclick="openAdminDashboard('users')">← Back to Users</button>` : `<span style="font-size:13px;color:#9ca3af;font-weight:700;">NolanHub Member Profile</span>`}
             <button class="btn-red" onclick="closeMainModal()">✕ Close</button>
         </div>
 
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;">
-            <div style="background:#0c0e14;border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:12px;text-align:center;">
-                <div style="font-size:22px;font-weight:900;color:#fff;">${allUsers.length}</div>
-                <div style="font-size:11px;color:#9ca3af;">Abiyandikije Bose</div>
-            </div>
-            <div style="background:#0c0e14;border:1px solid rgba(37,211,102,0.3);border-radius:12px;padding:12px;text-align:center;">
-                <div style="font-size:22px;font-weight:900;color:#25D366;">${onlineCount} 🟢</div>
-                <div style="font-size:11px;color:#9ca3af;">Bari ku rubuga ubu</div>
-            </div>
-            <div style="background:#0c0e14;border:1px solid rgba(229,9,20,0.3);border-radius:12px;padding:12px;text-align:center;">
-                <div style="font-size:22px;font-weight:900;color:#e50914;">${allMedia.length + allNews.length}</div>
-                <div style="font-size:11px;color:#9ca3af;">Filime, Indirimbo & News</div>
+        <div style="background:linear-gradient(135deg,#1d1035,#121626);border:1px solid rgba(139,92,246,0.35);border-radius:16px;padding:18px;display:flex;align-items:center;gap:16px;margin-bottom:16px;">
+            <div style="width:62px;height:62px;border-radius:50%;background:#7c3aed;color:#fff;font-size:26px;font-weight:900;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${initial}</div>
+            <div>
+                <h2 style="font-size:22px;font-weight:900;color:#fff;margin-bottom:2px;">${u.username}</h2>
+                <div style="font-size:12px;color:#cbd5e1;margin-bottom:6px;">NolanHub Member</div>
+                <span style="background:${isOnline ? '#7c3aed' : '#374151'};color:#fff;font-size:11px;font-weight:800;padding:3px 12px;border-radius:20px;">${isOnline ? 'Active Now' : 'Offline'}</span>
             </div>
         </div>
 
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:18px;">
-            <button class="btn-red" onclick="openAddModal('movie')">+ Movie / Series</button>
-            <button class="btn-red" style="background:#2563eb;" onclick="openAddModal('music')">+ Song</button>
-            <button class="btn-dark" onclick="openAddModal('news')">+ News</button>
+        <div style="background:#0c0e14;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:14px;margin-bottom:14px;">
+            <div style="font-size:14px;font-weight:800;margin-bottom:10px;color:#fff;">Account Information</div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.05);">
+                <span style="color:#9ca3af;">👤 Username</span><strong style="color:#fff;">${u.username}</strong>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.05);">
+                <span style="color:#9ca3af;">📅 Joined Date</span><strong style="color:#fff;">${u.joinedAt || "Dec 2026"}</strong>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;padding:6px 0;">
+                <span style="color:#9ca3af;">⏱ Total Time on Site</span><strong style="color:#fbbf24;">${formatDuration(u.secondsSpent)}</strong>
+            </div>
         </div>
 
-        <h3 style="font-size:15px;font-weight:800;margin-bottom:10px;">👥 Abiyandikije n'igihe bamara kuri NolanHub</h3>
-        <div style="max-height:280px;overflow-y:auto;border:1px solid rgba(255,255,255,0.08);border-radius:12px;">
-            <table style="width:100%;border-collapse:collapse;font-size:12.5px;text-align:left;">
-                <thead>
-                    <tr style="background:#181b26;color:#9ca3af;">
-                        <th style="padding:10px;">Izina (User)</th>
-                        <th style="padding:10px;">Status</th>
-                        <th style="padding:10px;">Igihe amaze</th>
-                        <th style="padding:10px;">Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    ${allUsers.length ? allUsers.map(u => {
-                        const isOnline = u.lastActive && (now - u.lastActive) < 45000;
-                        return `<tr style="border-top:1px solid rgba(255,255,255,0.06);">
-                            <td style="padding:10px;font-weight:800;color:#fff;">${u.username}</td>
-                            <td style="padding:10px;">${isOnline ? '<span style="color:#25D366;font-weight:800;">🟢 Online</span>' : '<span style="color:#6b7280;">Offline</span>'}</td>
-                            <td style="padding:10px;color:#fbbf24;font-weight:700;">⏱ ${formatDuration(u.secondsSpent)}</td>
-                            <td style="padding:10px;"><button onclick="deleteEntry('users','${u.id}',true)" style="background:#7f1d1d;color:#fff;border:none;border-radius:6px;padding:3px 7px;font-size:11px;cursor:pointer;">🗑</button></td>
-                        </tr>`;
-                    }).join("") : `<tr><td colspan="4" style="padding:14px;text-align:center;color:#9ca3af;">Nta mukiriya uriyandikisha.</td></tr>`}
-                </tbody>
-            </table>
+        <div style="background:#0c0e14;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:14px;margin-bottom:14px;">
+            <div style="font-size:14px;font-weight:800;margin-bottom:10px;color:#fff;">Activity Summary</div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.05);">
+                <span style="color:#9ca3af;">🎬 Movies Watched</span><strong style="color:#fff;">${u.moviesWatched || 0}</strong>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.05);">
+                <span style="color:#9ca3af;">📺 Series Watched</span><strong style="color:#fff;">${u.seriesWatched || 0}</strong>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.05);">
+                <span style="color:#9ca3af;">🎵 Songs Played</span><strong style="color:#fff;">${u.songsPlayed || 0}</strong>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;padding:6px 0;">
+                <span style="color:#9ca3af;">❤️ Favorites Saved</span><strong style="color:#f43f5e;">${favCount}</strong>
+            </div>
         </div>
+
+        ${recentList.length ? `<div style="margin-bottom:14px;">
+            <div style="font-size:14px;font-weight:800;margin-bottom:8px;">Recent Activity</div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+                ${recentList.slice(0, 3).map(r => `<div style="background:#0c0e14;border-radius:10px;overflow:hidden;border:1px solid rgba(255,255,255,0.08);">
+                    <img src="${r.image}" style="width:100%;aspect-ratio:16/10;object-fit:cover;">
+                    <div style="padding:6px;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.title}</div>
+                </div>`).join("")}
+            </div>
+        </div>` : ""}
+
+        ${!fromAdmin ? `<button class="btn-red" style="width:100%;padding:11px;" onclick="logoutUser()">🚪 Sign Out</button>` : ""}
+    `;
+    modal.style.display = "flex";
+};
+
+// 5. PRO ADMIN DASHBOARD (SIDEBAR TABS + USER INSPECTOR)
+window.openAdminDashboard = async function(tab) {
+    if (!isSuperAdmin()) return;
+    if (tab) adminTab = tab;
+    await loadData();
+
+    const now = Date.now();
+    const onlineCount = allUsers.filter(u => u.lastActive && (now - u.lastActive) < 45000).length;
+    const moviesCount = allMedia.filter(m => (m.type || "movie") === "movie").length;
+    const seriesCount = allMedia.filter(m => m.type === "series").length;
+    const songsCount = allMedia.filter(m => m.type === "music").length;
+    const totalHours = Math.round(allUsers.reduce((acc, u) => acc + (u.secondsSpent || 0), 0) / 3600);
+
+    const tabsNav = `
+        <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;margin-bottom:16px;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <button class="${adminTab === 'dashboard' ? 'btn-red' : 'btn-dark'}" onclick="openAdminDashboard('dashboard')">🏠 Dashboard</button>
+            <button class="${adminTab === 'users' ? 'btn-red' : 'btn-dark'}" onclick="openAdminDashboard('users')">👥 Users (${allUsers.length})</button>
+            <button class="${adminTab === 'movies' ? 'btn-red' : 'btn-dark'}" onclick="openAdminDashboard('movies')">🎬 Movies (${moviesCount})</button>
+            <button class="${adminTab === 'series' ? 'btn-red' : 'btn-dark'}" onclick="openAdminDashboard('series')">📺 Series (${seriesCount})</button>
+            <button class="${adminTab === 'music' ? 'btn-red' : 'btn-dark'}" onclick="openAdminDashboard('music')">🎵 Music (${songsCount})</button>
+            <button class="${adminTab === 'news' ? 'btn-red' : 'btn-dark'}" onclick="openAdminDashboard('news')">📰 News (${allNews.length})</button>
+        </div>
+    `;
+
+    let contentHtml = "";
+    if (adminTab === "dashboard") {
+        contentHtml = `
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:16px;">
+                <div style="background:linear-gradient(135deg,#6d28d9,#4c1d95);border-radius:14px;padding:14px;">
+                    <div style="font-size:24px;font-weight:900;">${allUsers.length}</div>
+                    <div style="font-size:12px;opacity:0.9;">Registered Users (${onlineCount} Online 🟢)</div>
+                </div>
+                <div style="background:linear-gradient(135deg,#1d4ed8,#1e3a8a);border-radius:14px;padding:14px;">
+                    <div style="font-size:24px;font-weight:900;">${moviesCount + seriesCount}</div>
+                    <div style="font-size:12px;opacity:0.9;">Movies (${moviesCount}) & Series (${seriesCount})</div>
+                </div>
+                <div style="background:linear-gradient(135deg,#059669,#065f46);border-radius:14px;padding:14px;">
+                    <div style="font-size:24px;font-weight:900;">${songsCount}</div>
+                    <div style="font-size:12px;opacity:0.9;">Music Tracks</div>
+                </div>
+                <div style="background:linear-gradient(135deg,#d97706,#92400e);border-radius:14px;padding:14px;">
+                    <div style="font-size:24px;font-weight:900;">${allNews.length}</div>
+                    <div style="font-size:12px;opacity:0.9;">News Articles • ${totalHours}h Total Watch Time</div>
+                </div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:16px;">
+                <button class="btn-red" onclick="openAddModal('movie')">+ Add Movie</button>
+                <button class="btn-red" style="background:#7c3aed;" onclick="openAddModal('series')">+ Add Series</button>
+                <button class="btn-red" style="background:#059669;" onclick="openAddModal('music')">+ Add Song</button>
+                <button class="btn-dark" onclick="openAddModal('news')">+ Add News</button>
+            </div>
+
+            <div style="background:#0c0e14;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:14px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                    <span style="font-size:14px;font-weight:800;">Recent Signups (Click user to inspect)</span>
+                    <button style="background:none;border:none;color:#8b5cf6;font-size:12px;font-weight:700;cursor:pointer;" onclick="openAdminDashboard('users')">View All →</button>
+                </div>
+                ${allUsers.slice(0, 5).map(u => `<div onclick="openUserDashboard('${u.id}', true)" style="display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:8px;background:rgba(255,255,255,0.03);margin-bottom:6px;cursor:pointer;">
+                    <div><strong style="color:#fff;font-size:13px;">👤 ${u.username}</strong><div style="font-size:11px;color:#9ca3af;">Joined: ${u.joinedAt || "Recently"}</div></div>
+                    <span style="color:#fbbf24;font-size:12px;font-weight:800;">⏱ ${formatDuration(u.secondsSpent)} →</span>
+                </div>`).join("") || `<p style="color:#9ca3af;font-size:13px;">No registered users yet.</p>`}
+            </div>
+        `;
+    } else if (adminTab === "users") {
+        contentHtml = `
+            <p style="font-size:12px;color:#9ca3af;margin-bottom:10px;">Click any user below to view their Movies Watched, Series Watched, Songs Played & Time Spent:</p>
+            <div style="max-height:340px;overflow-y:auto;border:1px solid rgba(255,255,255,0.08);border-radius:12px;">
+                <table style="width:100%;border-collapse:collapse;font-size:12.5px;text-align:left;">
+                    <thead>
+                        <tr style="background:#181b26;color:#9ca3af;">
+                            <th style="padding:10px;">User</th>
+                            <th style="padding:10px;">Joined</th>
+                            <th style="padding:10px;">Time</th>
+                            <th style="padding:10px;">Status</th>
+                            <th style="padding:10px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${allUsers.map(u => {
+                            const isOnline = u.lastActive && (now - u.lastActive) < 45000;
+                            return `<tr onclick="openUserDashboard('${u.id}', true)" style="border-top:1px solid rgba(255,255,255,0.06);cursor:pointer;">
+                                <td style="padding:10px;font-weight:800;color:#fff;">👤 ${u.username}</td>
+                                <td style="padding:10px;color:#9ca3af;">${u.joinedAt || "-"}</td>
+                                <td style="padding:10px;color:#fbbf24;font-weight:700;">${formatDuration(u.secondsSpent)}</td>
+                                <td style="padding:10px;">${isOnline ? '<span style="color:#25D366;font-weight:800;">Active</span>' : '<span style="color:#6b7280;">Offline</span>'}</td>
+                                <td style="padding:10px;"><button onclick="event.stopPropagation();deleteEntry('users','${u.id}',true)" style="background:#7f1d1d;color:#fff;border:none;border-radius:6px;padding:3px 7px;font-size:11px;cursor:pointer;">🗑</button></td>
+                            </tr>`;
+                        }).join("") || `<tr><td colspan="5" style="padding:14px;text-align:center;color:#9ca3af;">No users found.</td></tr>`}
+                    </tbody>
+                </table>
+            </div>
+        `;
+    } else if (adminTab === "movies" || adminTab === "series" || adminTab === "music") {
+        const list = allMedia.filter(m => (m.type || "movie") === (adminTab === "movies" ? "movie" : adminTab));
+        contentHtml = `
+            <button class="btn-red" style="width:100%;margin-bottom:12px;" onclick="openAddModal('${adminTab === 'movies' ? 'movie' : adminTab}')">+ Add New ${adminTab.toUpperCase()}</button>
+            <div style="max-height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;">
+                ${list.map(it => `<div style="display:flex;align-items:center;justify-content:space-between;background:#0c0e14;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);">
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <img src="${it.image}" style="width:40px;height:40px;border-radius:6px;object-fit:cover;">
+                        <div><div style="font-weight:800;font-size:13px;">${it.title}</div><div style="font-size:11px;color:#9ca3af;">${it.creator || ""} • 👁 ${it.views || 0}</div></div>
+                    </div>
+                    <button onclick="deleteEntry('media','${it.id}',true)" style="background:#7f1d1d;color:#fff;border:none;border-radius:6px;padding:5px 9px;font-size:11px;cursor:pointer;">🗑 Delete</button>
+                </div>`).join("") || `<p style="color:#9ca3af;font-size:13px;">No items in this category yet.</p>`}
+            </div>
+        `;
+    } else if (adminTab === "news") {
+        contentHtml = `
+            <button class="btn-red" style="width:100%;margin-bottom:12px;" onclick="openAddModal('news')">+ Publish New Article</button>
+            <div style="max-height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;">
+                ${allNews.map(n => `<div style="display:flex;align-items:center;justify-content:space-between;background:#0c0e14;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);">
+                    <div style="font-weight:800;font-size:13px;flex:1;padding-right:10px;">${n.title}</div>
+                    <button onclick="deleteEntry('news','${n.id}',true)" style="background:#7f1d1d;color:#fff;border:none;border-radius:6px;padding:5px 9px;font-size:11px;cursor:pointer;">🗑 Delete</button>
+                </div>`).join("") || `<p style="color:#9ca3af;font-size:13px;">No news articles yet.</p>`}
+            </div>
+        `;
+    }
+
+    const modal = document.getElementById("mainModal");
+    const body = document.getElementById("mainModalBody");
+    body.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+            <h2 style="font-size:20px;font-weight:900;">👑 NolanHub Admin Panel</h2>
+            <button class="btn-red" onclick="closeMainModal()">✕ Close</button>
+        </div>
+        ${tabsNav}
+        ${contentHtml}
     `;
     modal.style.display = "flex";
 };
@@ -210,18 +398,18 @@ function renderHero(item) {
     if (!item) {
         sec.innerHTML = `<div style="padding:36px 24px;border-radius:16px;background:linear-gradient(135deg,#1b0b10,#12141c);border:1px solid rgba(255,255,255,0.1);text-align:center;">
             <h1 style="font-size:26px;font-weight:900;margin-bottom:8px;">Welcome to NolanHub 🎬🎵</h1>
-            <p style="color:#9ca3af;font-size:14px;">Filime nshya zisobanuwe, indirimbo, n'amakuru bigezweho mu Rwanda!</p>
+            <p style="color:#9ca3af;font-size:14px;">Translated movies, series, music & entertainment news in Full HD!</p>
         </div>`;
         return;
     }
     sec.innerHTML = `<div style="position:relative;border-radius:18px;overflow:hidden;min-height:360px;background:#12141c url('${item.image}') center/cover no-repeat;display:flex;align-items:flex-end;border:1px solid rgba(255,255,255,0.12);">
         <div style="position:absolute;inset:0;background:linear-gradient(0deg,#08090c 5%,rgba(8,9,12,0.65) 55%,rgba(8,9,12,0.15) 100%);"></div>
         <div style="position:relative;z-index:2;padding:26px;max-width:650px;">
-            <span style="background:#e50914;color:#fff;font-size:11px;font-weight:800;padding:4px 10px;border-radius:6px;">🔥 FEATURED • ${item.creator || "Agasobanuye"}</span>
+            <span style="background:#e50914;color:#fff;font-size:11px;font-weight:800;padding:4px 10px;border-radius:6px;">🔥 FEATURED • ${item.creator || "Translated"}</span>
             <h1 style="font-size:32px;font-weight:900;margin:10px 0 8px;">${item.title}</h1>
             <div style="display:flex;gap:10px;margin-top:14px;">
                 <button class="btn-red" style="padding:11px 22px;font-size:14px;" onclick="playMedia('${item.id}','video')">▶ Watch Now</button>
-                <a href="${item.link || '#'}" target="_blank" class="btn-dark" style="padding:11px 20px;font-size:14px;text-decoration:none;">⬇ Download</a>
+                <button class="btn-dark" style="padding:11px 16px;font-size:14px;" onclick="toggleFavorite('${item.id}')">❤️ Favorite</button>
             </div>
         </div>
     </div>`;
@@ -249,22 +437,21 @@ function renderMovies(movies) {
     const creators = ["ALL", ...new Set(movies.map(m => m.creator).filter(Boolean))];
     if (pills) pills.innerHTML = creators.map(c => `<button class="pill ${activeInterpreter === c ? 'active' : ''}" onclick="activeInterpreter='${c}';renderAll()">${c}</button>`).join("");
     const filtered = activeInterpreter === "ALL" ? movies : movies.filter(m => m.creator === activeInterpreter);
-    if (!filtered.length) { grid.innerHTML = `<p style="color:#9ca3af;font-size:14px;">No movies added yet.</p>`; return; }
+    if (!filtered.length) { grid.innerHTML = `<p style="color:#9ca3af;font-size:14px;">No movies or series added yet.</p>`; return; }
     grid.innerHTML = filtered.map(m => `<div class="card">
         <div class="card-poster" onclick="playMedia('${m.id}','video')">
-            <span class="card-badge">${m.creator || "HD"}</span>
+            <span class="card-badge">${m.type === 'series' ? '📺 SERIES' : (m.creator || 'HD')}</span>
             <img src="${m.image}" loading="lazy">
         </div>
         <div class="card-body">
             <div>
                 <div class="card-title">${m.title}</div>
-                <div class="card-meta">👁 ${m.views || 0} views</div>
+                <div class="card-meta">${m.creator || "Translated"} • 👁 ${m.views || 0}</div>
             </div>
             <div class="card-btns">
                 <button class="btn-red" onclick="playMedia('${m.id}','video')">▶ Watch</button>
-                <a href="${m.link || '#'}" target="_blank" class="btn-dark" style="text-align:center;text-decoration:none;">⬇ Save</a>
+                <button class="btn-dark" onclick="toggleFavorite('${m.id}')">❤️</button>
             </div>
-            ${isSuperAdmin() ? `<button onclick="deleteEntry('media','${m.id}')" style="margin-top:6px;background:#7f1d1d;color:#fff;border:none;border-radius:6px;padding:4px;font-size:11px;cursor:pointer;">🗑 Delete</button>` : ""}
         </div>
     </div>`).join("");
 }
@@ -286,9 +473,8 @@ function renderMusic(songs) {
                 </div>
                 <div class="card-btns">
                     <button class="btn-red" onclick="playMedia('${s.id}','video')">▶ Play</button>
-                    <a href="${s.link || '#'}" target="_blank" class="btn-dark" style="text-align:center;text-decoration:none;">⬇ MP3/4</a>
+                    <button class="btn-dark" onclick="toggleFavorite('${s.id}')">❤️</button>
                 </div>
-                ${isSuperAdmin() ? `<button onclick="deleteEntry('media','${s.id}')" style="margin-top:6px;background:#7f1d1d;color:#fff;border:none;border-radius:6px;padding:4px;font-size:11px;cursor:pointer;">🗑 Delete</button>` : ""}
             </div>
         </div>`).join("")}
     </div>`;
@@ -304,7 +490,6 @@ function renderNews(newsList) {
             <div class="card-body">
                 <div class="card-title" style="white-space:normal;">${n.title}</div>
                 <div class="card-meta">${n.date || "Trending"}</div>
-                ${isSuperAdmin() ? `<button onclick="event.stopPropagation();deleteEntry('news','${n.id}')" style="background:#7f1d1d;color:#fff;border:none;border-radius:6px;padding:4px;font-size:11px;cursor:pointer;">🗑 Siba</button>` : ""}
             </div>
         </div>`).join("")}
     </div>`;
@@ -313,7 +498,7 @@ function renderNews(newsList) {
 function toEmbedUrl(url) {
     if (!url) return "";
     const m = url.match(/\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-    if (m && m[1]) return "https://" + "google.com" + m[1] + "/preview";
+    if (m && m[1]) return "https://" + "google.com" + "/file/d/" + m[1] + "/preview";
     return url;
 }
 
@@ -321,6 +506,8 @@ window.playMedia = function(id, mode) {
     const item = allMedia.find(m => m.id === id);
     if (!item) return;
     fetch(DB_URL + "/media/" + id + "/views.json", { method: "PUT", body: JSON.stringify((item.views || 0) + 1) });
+    recordUserActivity(item);
+
     const targetUrl = (mode === "audio" && item.audioLink) ? item.audioLink : (item.link || "");
     const embed = toEmbedUrl(targetUrl);
     const isEmbed = embed.includes("/preview") || embed.includes("youtube.com") || embed.includes("youtu.be");
@@ -337,6 +524,10 @@ window.playMedia = function(id, mode) {
     </div>` : ""}
     <div style="background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9;">
         ${isEmbed ? `<iframe src="${embed}" style="width:100%;height:100%;border:none;" allow="autoplay;fullscreen" allowfullscreen></iframe>` : `<video controls autoplay style="width:100%;height:100%;"><source src="${targetUrl}"></video>`}
+    </div>
+    <div style="display:flex;gap:10px;margin-top:12px;">
+        <a href="${targetUrl || '#'}" target="_blank" class="btn-red" style="flex:1;text-align:center;text-decoration:none;padding:10px;">⬇ Download</a>
+        <button class="btn-dark" style="flex:1;" onclick="toggleFavorite('${item.id}')">❤️ Save to Favorites</button>
     </div>`;
     modal.style.display = "flex";
 };
@@ -356,20 +547,21 @@ window.openNewsReader = function(id) {
 window.openAddModal = function(kind) {
     const modal = document.getElementById("mainModal");
     const body = document.getElementById("mainModalBody");
-    if (kind === "movie" || kind === "music") {
-        body.innerHTML = `<h3 style="margin-bottom:12px;">+ Add ${kind === 'music' ? 'Song' : 'Movie / Series'}</h3>
+    if (kind === "movie" || kind === "series" || kind === "music") {
+        const label = kind === "music" ? "Song" : (kind === "series" ? "Series" : "Movie");
+        body.innerHTML = `<h3 style="margin-bottom:12px;">+ Add ${label}</h3>
             <input type="hidden" id="mType" value="${kind}">
             <input id="mTitle" class="inp" placeholder="Title (e.g. The Day of the Jackal)">
             <input id="mCreator" class="inp" placeholder="${kind === 'music' ? 'Artist Name' : 'Interpreter (e.g. Rocky, Sankara)'}">
             <input id="mImage" class="inp" placeholder="Poster / Cover Image URL">
             <input id="mLink" class="inp" placeholder="Video / Google Drive Link">
             ${kind === 'music' ? `<input id="mAudioLink" class="inp" placeholder="Audio Link (Optional)">` : `<input type="hidden" id="mAudioLink" value="">`}
-            <div style="display:flex;gap:8px;"><button class="btn-red" style="flex:1;" onclick="saveMedia()">Save</button><button class="btn-dark" onclick="openAdminDashboard()">Back</button></div>`;
+            <div style="display:flex;gap:8px;"><button class="btn-red" style="flex:1;" onclick="saveMedia()">Save ${label}</button><button class="btn-dark" onclick="openAdminDashboard()">Back</button></div>`;
     } else {
         body.innerHTML = `<h3 style="margin-bottom:12px;">+ Add Entertainment News</h3>
-            <input id="nTitle" class="inp" placeholder="Umutwe w'inkuru">
-            <input id="nImage" class="inp" placeholder="Ifoto y'inkuru (URL)">
-            <textarea id="nBody" class="inp" rows="5" placeholder="Andika inkuru yose hano..."></textarea>
+            <input id="nTitle" class="inp" placeholder="Article Headline">
+            <input id="nImage" class="inp" placeholder="Article Image URL">
+            <textarea id="nBody" class="inp" rows="5" placeholder="Write full story here..."></textarea>
             <div style="display:flex;gap:8px;"><button class="btn-red" style="flex:1;" onclick="saveNews()">Publish News</button><button class="btn-dark" onclick="openAdminDashboard()">Back</button></div>`;
     }
     modal.style.display = "flex";
@@ -387,8 +579,7 @@ window.saveMedia = async function() {
     };
     if (!payload.title || !payload.link) return alert("Title and Link are required!");
     await fetch(DB_URL + "/media.json", { method: "POST", body: JSON.stringify(payload) });
-    closeMainModal();
-    loadData();
+    openAdminDashboard(payload.type === "music" ? "music" : (payload.type === "series" ? "series" : "movies"));
 };
 
 window.saveNews = async function() {
@@ -400,12 +591,11 @@ window.saveNews = async function() {
     };
     if (!payload.title || !payload.body) return alert("Title and Body are required!");
     await fetch(DB_URL + "/news.json", { method: "POST", body: JSON.stringify(payload) });
-    closeMainModal();
-    loadData();
+    openAdminDashboard("news");
 };
 
 window.deleteEntry = async function(col, id, refreshDash) {
-    if (!confirm("Uremeza gusiba iki kintu burundu?")) return;
+    if (!confirm("Delete this item permanently?")) return;
     await fetch(DB_URL + "/" + col + "/" + id + ".json", { method: "DELETE" });
     if (refreshDash) openAdminDashboard(); else loadData();
 };
