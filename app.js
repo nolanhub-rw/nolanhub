@@ -391,7 +391,7 @@ window.renderAll = function() {
     const movies = allMedia.filter(m => (m.type || "movie") !== "music" && (!q || (m.title || "").toLowerCase().includes(q) || (m.creator || "").toLowerCase().includes(q)));
     const songs = allMedia.filter(m => m.type === "music" && (!q || (m.title || "").toLowerCase().includes(q) || (m.creator || "").toLowerCase().includes(q)));
 
-    renderHero(movies[0]);
+    renderHero(movies.slice(0, 5));
     renderTop10(movies.slice(0, 10));
     renderMovies(movies);
     renderMusic(songs);
