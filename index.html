@@ -10,12 +10,12 @@
         :root { --bg: #08090c; --card: #12141c; --red: #e50914; --gold: #fbbf24; --text: #f3f4f6; --muted: #9ca3af; }
         * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
         body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; overflow-x: hidden; }
-        header { position: sticky; top: 0; z-index: 100; background: rgba(8,9,12,0.94); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(255,255,255,0.08); padding: 12px 4%; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        header { position: sticky; top: 0; z-index: 100; background: rgba(8,9,12,0.95); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(255,255,255,0.08); padding: 12px 4%; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
         .nav-links { display: flex; gap: 18px; align-items: center; }
         .nav-links a { color: #e5e7eb; text-decoration: none; font-size: 14px; font-weight: 700; transition: 0.2s; }
         .nav-links a:hover { color: var(--red); }
-        .header-actions { display: flex; align-items: center; gap: 10px; }
-        .search-box { background: #141722; border: 1px solid rgba(255,255,255,0.12); border-radius: 20px; padding: 7px 14px; color: #fff; font-size: 13px; width: 190px; outline: none; }
+        .header-actions { display: flex; align-items: center; gap: 8px; }
+        .search-box { background: #141722; border: 1px solid rgba(255,255,255,0.12); border-radius: 20px; padding: 7px 14px; color: #fff; font-size: 13px; width: 180px; outline: none; }
         .btn-red { background: var(--red); color: #fff; border: none; border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 800; cursor: pointer; }
         .btn-dark { background: #1c202e; color: #fff; border: 1px solid rgba(255,255,255,0.14); border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 700; cursor: pointer; }
         .sec-wrap { width: 92%; max-width: 1320px; margin: 24px auto; }
@@ -35,16 +35,75 @@
         .card-meta { font-size: 11.5px; color: var(--muted); margin-bottom: 10px; }
         .card-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
         .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 9999; display: none; align-items: center; justify-content: center; padding: 14px; backdrop-filter: blur(8px); }
-        .modal-box { background: #12141c; border: 1px solid rgba(255,255,255,0.14); border-radius: 16px; max-width: 680px; width: 100%; max-height: 92vh; overflow-y: auto; padding: 20px; }
+        .modal-box { background: #12141c; border: 1px solid rgba(255,255,255,0.14); border-radius: 16px; max-width: 720px; width: 100%; max-height: 92vh; overflow-y: auto; padding: 20px; }
         .inp { width: 100%; background: #0c0e14; border: 1px solid rgba(255,255,255,0.15); border-radius: 10px; padding: 11px 13px; color: #fff; font-size: 13.5px; margin-bottom: 10px; outline: none; }
+        /* LOGIN / SIGNUP SCREEN (SONAMOVIE STYLE - SIMPLE USERNAME & PASSWORD) */
+        #authOverlay { position: fixed; inset: 0; z-index: 10000; background: #060913; display: flex; flex-direction: column; overflow-y: auto; }
+        .auth-top-banner { position: relative; min-height: 220px; background: linear-gradient(135deg, #1b0a12, #0c1326); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px 16px; overflow: hidden; }
+        .auth-top-banner::before { content: ""; position: absolute; inset: 0; background: url('https://unsplash.com') center/cover no-repeat; opacity: 0.28; }
+        .auth-top-banner::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, #060913 4%, rgba(6,9,19,0.5) 100%); }
+        .auth-brand { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+        .auth-card { position: relative; z-index: 3; width: 92%; max-width: 420px; margin: -24px auto 30px; background: #0d1324; border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 26px 22px; box-shadow: 0 20px 50px rgba(0,0,0,0.85); }
+        .auth-label { display: block; font-size: 13px; font-weight: 700; color: #cbd5e1; margin-bottom: 6px; }
+        .auth-field { display: flex; align-items: center; background: #141c33; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 0 12px; margin-bottom: 14px; }
+        .auth-field input { flex: 1; background: transparent; border: none; color: #fff; padding: 13px 8px; font-size: 14px; outline: none; }
+        .nh-mob-nav { display: none; }
         footer { background: #050608; border-top: 1px solid rgba(255,255,255,0.08); padding: 30px 4%; text-align: center; color: var(--muted); font-size: 13px; margin-top: 40px; }
-        @media (max-width: 768px) { .nav-links { display: none; } .search-box { width: 135px; } .media-grid { grid-template-columns: repeat(2, 1fr); gap: 11px; } }
+        @media (max-width: 768px) {
+            body { padding-bottom: 68px; }
+            .nav-links { display: none; }
+            .search-box { width: 120px; }
+            .media-grid { grid-template-columns: repeat(2, 1fr); gap: 11px; }
+            .nh-mob-nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 999; background: rgba(10,12,18,0.96); backdrop-filter: blur(14px); border-top: 1px solid rgba(255,255,255,0.1); display: grid; grid-template-columns: repeat(4, 1fr); padding: 8px 4px; }
+            .nh-mob-nav a { color: #9ca3af; text-decoration: none; font-size: 11px; font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+            .nh-mob-nav span { font-size: 18px; }
+        }
     </style>
 </head>
 <body>
+    <!-- LOGIN / SIGNUP SCREEN (IZINA NA PASSWORD GUSA) -->
+    <div id="authOverlay">
+        <div class="auth-top-banner">
+            <div class="auth-brand">
+                <img src="logo.png" alt="NolanHub" onerror="this.style.display='none'" style="height:64px;width:auto;">
+                <div style="font-size:24px;font-weight:900;color:#fff;">Nolan<span style="color:#e50914;">Hub</span></div>
+                <p style="font-size:13px;color:#e5e7eb;font-weight:600;">Translated movies, music & entertainment, all in one place</p>
+            </div>
+        </div>
+        <div class="auth-card">
+            <h2 id="authHeading" style="font-size:24px;font-weight:900;margin-bottom:4px;">Murakaza Neza</h2>
+            <p id="authSub" style="font-size:13px;color:#9ca3af;margin-bottom:18px;">Injira muri konti yawe ya NolanHub</p>
+
+            <label class="auth-label">Izina ryawe (Username)</label>
+            <div class="auth-field">
+                <span>👤</span>
+                <input type="text" id="authUserInp" placeholder="Andika izina ryawe..." autocomplete="username">
+            </div>
+
+            <label class="auth-label">Ijambo ry'ibanga (Password)</label>
+            <div class="auth-field">
+                <span>🔒</span>
+                <input type="password" id="authPassInp" placeholder="••••••••" autocomplete="current-password">
+                <span style="cursor:pointer;font-size:15px;" onclick="var p=document.getElementById('authPassInp');p.type=p.type==='password'?'text':'password'">👁</span>
+            </div>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;margin-bottom:16px;">
+                <label style="display:flex;align-items:center;gap:6px;color:#cbd5e1;cursor:pointer;">
+                    <input type="checkbox" checked style="accent-color:#e50914;"> Nyibuka
+                </label>
+                <span style="color:#9ca3af;">Nta email cyangwa nimero bisabwa</span>
+            </div>
+
+            <button id="authSubmitBtn" class="btn-red" style="width:100%;padding:13px;font-size:15px;border-radius:12px;" onclick="handleAuthSubmit()">Injira</button>
+
+            <div style="text-align:center;font-size:12px;color:#9ca3af;margin:14px 0 10px;" id="authSwitchPrompt">Nta konti ufite?</div>
+            <button id="authToggleBtn" class="btn-dark" style="width:100%;padding:12px;font-size:14px;border-radius:12px;" onclick="toggleAuthMode()">👤+ Iyandikishe</button>
+        </div>
+    </div>
+
     <header>
         <a href="javascript:void(0)" onclick="window.scrollTo({top:0,behavior:'smooth'})" style="display:flex;align-items:center;gap:8px;text-decoration:none;color:#fff;font-weight:900;font-size:20px;">
-            <img src="logo.png" alt="" onerror="this.style.display='none'" style="height:42px;width:auto;object-fit:contain;">
+            <img src="logo.png" alt="" onerror="this.style.display='none'" style="height:40px;width:auto;object-fit:contain;">
             <span>Nolan<span style="color:#e50914;">Hub</span></span>
         </a>
         <nav class="nav-links">
@@ -53,8 +112,9 @@
             <a href="#newsSec">Entertainment News</a>
         </nav>
         <div class="header-actions">
-            <input type="text" id="searchInput" class="search-box" placeholder="Search movies, songs..." oninput="renderAll()">
-            <button id="adminBtn" class="btn-dark" onclick="toggleAdminModal()">Admin</button>
+            <input type="text" id="searchInput" class="search-box" placeholder="Search..." oninput="renderAll()">
+            <button id="adminDashBtn" class="btn-red" style="display:none;" onclick="openAdminDashboard()">📊 Dashboard</button>
+            <button id="userProfileBtn" class="btn-dark" onclick="logoutUser()">👤 User</button>
         </div>
     </header>
 
@@ -63,11 +123,7 @@
 
     <section id="moviesSec" class="sec-wrap">
         <div class="sec-head">
-            <h2 class="sec-title">🎬 Translated Movies & Series</h2>
-            <div id="adminAddBtns" style="display:none;gap:8px;">
-                <button class="btn-red" onclick="openAddModal('media')">+ Add Movie / Song</button>
-                <button class="btn-dark" onclick="openAddModal('news')">+ Add News</button>
-            </div>
+            <h2 class="sec-title">🎬 Movies & Series</h2>
         </div>
         <div class="pills" id="interpreterPills"></div>
         <div class="media-grid" id="moviesGrid"></div>
@@ -75,7 +131,7 @@
 
     <section id="musicSec" class="sec-wrap">
         <div class="sec-head">
-            <h2 class="sec-title">🎵 Music Hub (Audio & Video)</h2>
+            <h2 class="sec-title">🎵 Music Hub</h2>
         </div>
         <div id="musicMaster"></div>
     </section>
@@ -86,18 +142,18 @@
         </div>
         <div id="newsMaster"></div>
     </section>
-    <!-- OFFICIAL SOCIAL MEDIA HUB (WHATSAPP, FACEBOOK, INSTAGRAM, TIKTOK) -->
+
     <section class="sec-wrap">
-        <div style="padding:22px 24px;border-radius:16px;background:linear-gradient(135deg,#121622 0%,#1b1018 100%);border:1px solid rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;box-shadow:0 12px 30px rgba(0,0,0,0.6);">
+        <div style="padding:20px 24px;border-radius:16px;background:linear-gradient(135deg,#121622,#1b1018);border:1px solid rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;">
             <div>
-                <h3 style="font-size:18px;font-weight:900;margin-bottom:4px;color:#fff;">🚀 Follow NolanHub Official Channels</h3>
+                <h3 style="font-size:18px;font-weight:900;margin-bottom:4px;">🚀 Follow NolanHub Official Channels</h3>
                 <p style="font-size:13px;color:#cbd5e1;">Kurikira imbuga zacu zose umenye filime nshya zisobanuwe n'indirimbo zigezweho mbere y'abandi!</p>
             </div>
             <div style="display:flex;gap:10px;flex-wrap:wrap;">
-                <a href="https://whatsapp.com/channel/0029VbEB0a7GzzKYDwQLk60Y" target="_blank" style="background:#25D366;color:#000;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:900;text-decoration:none;display:inline-flex;align-items:center;gap:6px;">💬 WhatsApp</a>
-                <a href="https://web.facebook.com/profile.php?fb_profile_edit_entry_point=%7B%22click_point%22%3A%22edit_profile_button%22%2C%22feature%22%3A%22profile_header%22%7D&id=61598376950006&sk=about" target="_blank" style="background:#1877F2;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;gap:6px;">📘 Facebook</a>
-                <a href="https://instagram.com/nolanhubofficial/" target="_blank" style="background:linear-gradient(45deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888);color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;gap:6px;">📸 Instagram</a>
-                <a href="https://tiktok.com/@sports_hub_250" target="_blank" style="background:#000000;color:#fff;border:1px solid rgba(255,255,255,0.28);padding:10px 16px;border-radius:10px;font-size:13px;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;gap:6px;">🎵 TikTok</a>
+                <a href="https://whatsapp.com" target="_blank" style="background:#25D366;color:#000;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:900;text-decoration:none;">💬 WhatsApp</a>
+                <a href="https://facebook.com" target="_blank" style="background:#1877F2;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:800;text-decoration:none;">📘 Facebook</a>
+                <a href="https://instagram.com" target="_blank" style="background:linear-gradient(45deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888);color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:800;text-decoration:none;">📸 Instagram</a>
+                <a href="https://tiktok.com" target="_blank" style="background:#000;color:#fff;border:1px solid rgba(255,255,255,0.28);padding:10px 16px;border-radius:10px;font-size:13px;font-weight:800;text-decoration:none;">🎵 TikTok</a>
             </div>
         </div>
     </section>
@@ -107,10 +163,17 @@
         <p>© 2026–2027 NolanHub Rwanda. All Rights Reserved.</p>
     </footer>
 
+    <nav class="nh-mob-nav">
+        <a href="javascript:void(0)" onclick="window.scrollTo({top:0,behavior:'smooth'})"><span>🏠</span>Home</a>
+        <a href="#moviesSec"><span>🎬</span>Movies</a>
+        <a href="#musicSec"><span>🎵</span>Music</a>
+        <a href="#newsSec"><span>📰</span>News</a>
+    </nav>
+
     <div id="mainModal" class="modal" onclick="if(event.target===this) closeMainModal()">
         <div class="modal-box" id="mainModalBody"></div>
     </div>
 
-    <script src="app.js?v=1"></script>
+    <script src="app.js?v=2"></script>
 </body>
 </html>
