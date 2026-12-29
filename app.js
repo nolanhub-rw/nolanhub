@@ -9,6 +9,7 @@ let allUsers = [];
 let currentUser = JSON.parse(localStorage.getItem("nhCurrentUser") || "null");
 let isRegisterMode = false;
 let activeInterpreter = "ALL";
+let activeMovieTab = "ALL";
 let adminTab = "dashboard";
 
 function isSuperAdmin() {
@@ -439,10 +440,46 @@ function renderMovies(movies) {
     const pills = document.getElementById("interpreterPills");
     const grid = document.getElementById("moviesGrid");
     if (!grid) return;
+
+    const mainTabs = [
+        { id: "ALL", label: "🎬 All" },
+        { id: "NEW", label: "🆕 New" },
+        { id: "ACTION", label: "💥 Action" },
+        { id: "SERIES", label: "📺 Series" },
+        { id: "HORROR", label: "👻 Horror" },
+        { id: "ROMANCE", label: "❤️ Romance" }
+    ];
+
     const creators = ["ALL", ...new Set(movies.map(m => m.creator).filter(Boolean))];
-    if (pills) pills.innerHTML = creators.map(c => `<button class="pill ${activeInterpreter === c ? 'active' : ''}" onclick="activeInterpreter='${c}';renderAll()">${c}</button>`).join("");
-    const filtered = activeInterpreter === "ALL" ? movies : movies.filter(m => m.creator === activeInterpreter);
-    if (!filtered.length) { grid.innerHTML = `<p style="color:#9ca3af;font-size:14px;">No movies or series added yet.</p>`; return; }
+
+    if (pills) {
+        pills.style.flexDirection = "column";
+        pills.innerHTML = `
+            <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;">
+                ${mainTabs.map(t => `<button class="pill ${activeMovieTab === t.id ? 'active' : ''}" onclick="activeMovieTab='${t.id}';renderAll()">${t.label}</button>`).join("")}
+            </div>
+            ${creators.length > 1 ? `<div style="display:flex;gap:6px;overflow-x:auto;padding-top:4px;">
+                ${creators.map(c => `<button class="pill ${activeInterpreter === c ? 'active' : ''}" style="font-size:11.5px;padding:5px 12px;" onclick="activeInterpreter='${c}';renderAll()">${c === 'ALL' ? '🎙️ All Interpreters' : c}</button>`).join("")}
+            </div>` : ""}
+        `;
+    }
+
+    let filtered = movies.slice();
+    if (activeMovieTab === "NEW") filtered = filtered.slice(0, 12);
+    else if (activeMovieTab === "SERIES") filtered = filtered.filter(m => m.type === "series");
+    else if (activeMovieTab === "ACTION") filtered = filtered.filter(m => (m.genre || "").toUpperCase().includes("ACTION"));
+    else if (activeMovieTab === "HORROR") filtered = filtered.filter(m => (m.genre || "").toUpperCase().includes("HORROR"));
+    else if (activeMovieTab === "ROMANCE") filtered = filtered.filter(m => (m.genre || "").toUpperCase().includes("ROMANCE"));
+
+    if (activeInterpreter !== "ALL") {
+        filtered = filtered.filter(m => m.creator === activeInterpreter);
+    }
+
+    if (!filtered.length) {
+        grid.innerHTML = `<p style="color:#9ca3af;font-size:14px;">No movies or series found in this category.</p>`;
+        return;
+    }
+
     grid.innerHTML = filtered.map(m => {
         const partsCount = Array.isArray(m.parts) ? m.parts.length : 1;
         const badgeText = m.type === "series" ? `📺 SEASON (${partsCount} EPS)` : (partsCount > 1 ? `🎬 ${partsCount} PARTS` : (m.genre || m.creator || "HD"));
