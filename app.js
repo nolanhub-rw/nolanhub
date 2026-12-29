@@ -1,5 +1,5 @@
 /* === NOLANHUB 2.0 CLEAN & FAST ENGINE === */
-const DB_URL = "https://firebaseio.com";
+const DB_URL = "https://" + "nolanhub-9b543-default-rtdb" + ".firebaseio.com";
 const ADMIN_PASS = "nolan2027";
 
 let allMedia = [];
