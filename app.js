@@ -174,7 +174,7 @@ function renderNews(newsList) {
 function toEmbedUrl(url) {
     if (!url) return "";
     const m = url.match(/\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-    if (m && m[1]) return "https://" + "google.com" + m[1] + "/preview";
+    if (m && m[1]) return "https://google.com" + m[1] + "/preview";
     return url;
 }
 
