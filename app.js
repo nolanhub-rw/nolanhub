@@ -394,6 +394,7 @@ window.renderAll = function() {
 
     renderHero(movies.slice(0, 5));
     renderTop10(movies.slice(0, 10));
+    renderInterpreters(movies);
     renderMovies(movies);
     renderMusic(songs);
     renderNews(allNews);
