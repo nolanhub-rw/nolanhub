@@ -599,7 +599,172 @@ function renderTop10(items) {
         </div>`).join("")}
     </div>`;
 }
+function renderInterpreters(movies) {
+    const sec = document.getElementById("interpretersSec");
+    if (!sec) return;
 
+    const map = {};
+    movies.forEach(m => {
+        const name = (m.creator || "").trim();
+        if (!name) return;
+        if (!map[name]) {
+            const key = name.toLowerCase().replace(/[^a-z0-9]/g, "_");
+            const savedPhoto = allInterpreters[key]?.photo || "";
+            map[name] = { name, count: 0, photo: savedPhoto };
+        }
+        map[name].count += 1;
+    });
+
+    const list = Object.values(map).sort((a, b) => b.count - a.count);
+    if (!list.length) {
+        sec.innerHTML = "";
+        return;
+    }
+
+    const totalTitles = movies.length;
+
+    sec.innerHTML = `
+        <style>
+            .nh-icards-row { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: thin; }
+            .nh-icard-all {
+                flex-shrink: 0;
+                width: 155px;
+                min-height: 185px;
+                border-radius: 16px;
+                background: linear-gradient(155deg, #e50914 0%, #8b0000 100%);
+                border: 1.5px solid rgba(255,255,255,0.28);
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                text-align: center;
+                padding: 14px;
+                cursor: pointer;
+                box-shadow: 0 10px 26px rgba(229,9,20,0.4);
+                transition: transform 0.2s;
+            }
+            .nh-icard-all:hover { transform: translateY(-3px); }
+            .nh-icard {
+                position: relative;
+                flex-shrink: 0;
+                width: 155px;
+                min-height: 185px;
+                border-radius: 16px;
+                overflow: hidden;
+                background: #141722;
+                border: 1px solid rgba(255,255,255,0.12);
+                display: flex;
+                flex-direction: column;
+                justify-content: flex-end;
+                cursor: pointer;
+                transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+            }
+            .nh-icard:hover, .nh-icard.active {
+                transform: translateY(-3px);
+                border-color: #fbbf24;
+                box-shadow: 0 10px 26px rgba(251,191,36,0.28);
+            }
+            .nh-icard-img {
+                position: absolute;
+                inset: 0;
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                object-position: center top;
+            }
+            .nh-icard-ov {
+                position: absolute;
+                inset: 0;
+                background: linear-gradient(0deg, #090b10 10%, rgba(9,11,16,0.45) 55%, rgba(9,11,16,0.1) 100%);
+            }
+            .nh-icard-badge {
+                position: absolute;
+                top: 8px;
+                right: 8px;
+                z-index: 3;
+                background: rgba(15,18,28,0.85);
+                border: 1px solid rgba(251,191,36,0.5);
+                color: #fbbf24;
+                font-size: 10.5px;
+                font-weight: 900;
+                padding: 3px 8px;
+                border-radius: 8px;
+            }
+            .nh-icard-info {
+                position: relative;
+                z-index: 2;
+                padding: 12px;
+            }
+            @media (max-width: 768px) {
+                .nh-icard-all, .nh-icard { width: 132px; min-height: 160px; border-radius: 14px; }
+                .nh-icard-info { padding: 9px; }
+            }
+        </style>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+            <div style="font-size:13.5px;font-weight:800;color:#cbd5e1;display:flex;align-items:center;gap:6px;">
+                <span>🎙️</span> <span>Top Rwandan Interpreters</span>
+            </div>
+            ${isSuperAdmin() ? `<button class="btn-dark" style="padding:5px 12px;font-size:11.5px;" onclick="openInterpreterPhotoModal()">🖼️ Edit Interpreter Photos</button>` : ""}
+        </div>
+
+        <div class="nh-icards-row">
+            <div class="nh-icard-all" onclick="selectInterpreter('ALL')">
+                <div style="width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;font-size:22px;margin-bottom:10px;">🎙️</div>
+                <div style="font-size:14.5px;font-weight:900;color:#fff;margin-bottom:3px;">All Interpreters</div>
+                <div style="font-size:11px;color:rgba(255,255,255,0.85);font-weight:700;">All Voices • ${totalTitles} Titles</div>
+            </div>
+
+            ${list.map((it, idx) => {
+                const isAct = activeInterpreter === it.name;
+                const fallbackAvatar = "https://unsplash.com";
+                return `<div class="nh-icard ${isAct ? 'active' : ''}" onclick="selectInterpreter('${it.name.replace(/'/g, "\\'")}')">
+                    <img class="nh-icard-img" src="${it.photo || fallbackAvatar}" alt="${it.name}">
+                    <div class="nh-icard-ov"></div>
+                    <span class="nh-icard-badge">${idx < 2 ? '★ #' + (idx + 1) : '🎙️'}</span>
+                    <div class="nh-icard-info">
+                        <div style="font-size:14px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${it.name}</div>
+                        <div style="font-size:11px;color:#cbd5e1;font-weight:700;margin-top:3px;border-top:1px solid rgba(255,255,255,0.12);padding-top:4px;">${it.count} Film(s)</div>
+                    </div>
+                </div>`;
+            }).join("")}
+        </div>
+    `;
+}
+
+window.openInterpreterPhotoModal = function() {
+    const names = [...new Set(allMedia.filter(m => (m.type || "movie") !== "music").map(m => (m.creator || "").trim()).filter(Boolean))];
+    const modal = document.getElementById("mainModal");
+    const body = document.getElementById("mainModalBody");
+    body.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <h3 style="font-size:18px;font-weight:900;">🖼️ Set Interpreter Photos</h3>
+            <button class="btn-red" onclick="closeMainModal()">✕ Close</button>
+        </div>
+        <p style="font-size:12.5px;color:#9ca3af;margin-bottom:12px;">Paste a portrait photo URL for each interpreter:</p>
+        ${names.map(n => {
+            const key = n.toLowerCase().replace(/[^a-z0-9]/g, "_");
+            const cur = allInterpreters[key]?.photo || "";
+            return `<div style="margin-bottom:10px;">
+                <label style="display:block;font-size:12px;font-weight:800;color:#fbbf24;margin-bottom:4px;">🎙️ ${n}</label>
+                <input class="inp nh-iphoto-inp" data-key="${key}" data-name="${n}" value="${cur}" placeholder="Photo URL for ${n}...">
+            </div>`;
+        }).join("")}
+        <button class="btn-red" style="width:100%;padding:11px;" onclick="saveInterpreterPhotos()">Save Photos</button>
+    `;
+    modal.style.display = "flex";
+};
+
+window.saveInterpreterPhotos = async function() {
+    const inputs = document.querySelectorAll(".nh-iphoto-inp");
+    const updates = {};
+    inputs.forEach(inp => {
+        updates[inp.dataset.key] = { name: inp.dataset.name, photo: inp.value.trim() };
+    });
+    await fetch(DB_URL + "/interpreters.json", { method: "PATCH", body: JSON.stringify(updates) });
+    closeMainModal();
+    loadData();
+};
 function renderMovies(movies) {
     const pills = document.getElementById("interpreterPills");
     const grid = document.getElementById("moviesGrid");
