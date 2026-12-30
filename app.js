@@ -996,37 +996,119 @@ window.openMediaDetails = function(id, partIndex, selectedSeason) {
     `;
     modal.style.display = "flex";
 };
-
 window.playSong = function(id, mode) {
-    const item = allMedia.find(m => m.id === id);
+    const songs = allMedia.filter(m => m.type === "music");
+    const curIndex = songs.findIndex(m => m.id === id);
+    const item = songs[curIndex] || allMedia.find(m => m.id === id);
     if (!item) return;
+
     fetch(DB_URL + "/media/" + id + "/views.json", { method: "PUT", body: JSON.stringify((item.views || 0) + 1) });
     recordUserActivity(item);
 
-    const targetUrl = (mode === "audio" && item.audioLink) ? item.audioLink : (item.link || "");
+    const isAudio = mode === "audio";
+    const targetUrl = (isAudio && item.audioLink) ? item.audioLink : (item.link || "");
     const embed = toEmbedUrl(targetUrl);
     const isEmbed = embed.includes("/preview") || embed.includes("youtube.com") || embed.includes("youtu.be");
 
+    const prevSong = songs.length > 1 ? songs[(curIndex - 1 + songs.length) % songs.length] : null;
+    const nextSong = songs.length > 1 ? songs[(curIndex + 1) % songs.length] : null;
+    const upNextList = songs.filter(s => s.id !== item.id).slice(0, 4);
+    const shareMsg = encodeURIComponent("🎵 Listen to " + item.title + " by " + (item.creator || "Artist") + " on NolanHub:\nhttps://github.io");
+
     const modal = document.getElementById("mainModal");
     const body = document.getElementById("mainModalBody");
-    body.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <h3 style="font-size:18px;font-weight:900;">${item.title}</h3>
-        <button class="btn-red" onclick="closeMainModal()">✕ Close</button>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
-        <button class="${mode === 'video' ? 'btn-red' : 'btn-dark'}" onclick="playSong('${id}','video')">🎬 Video Mode</button>
-        <button class="${mode === 'audio' ? 'btn-red' : 'btn-dark'}" onclick="playSong('${id}','audio')">🎵 Audio Mode</button>
-    </div>
-    <div style="background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9;">
-        ${isEmbed ? `<iframe src="${embed}" style="width:100%;height:100%;border:none;" allow="autoplay;fullscreen" allowfullscreen></iframe>` : `<video controls autoplay style="width:100%;height:100%;"><source src="${targetUrl}"></video>`}
-    </div>
-    <div style="display:flex;gap:10px;margin-top:12px;">
-        <a href="${targetUrl || '#'}" target="_blank" class="btn-red" style="flex:1;text-align:center;text-decoration:none;padding:10px;">⬇ Download</a>
-        <button class="btn-dark" style="flex:1;" onclick="toggleFavorite('${item.id}')">❤️ Save to Favorites</button>
-    </div>`;
+    body.innerHTML = `
+        <style>
+            @keyframes nhEqBounce { 0%, 100% { transform: scaleY(0.28); } 50% { transform: scaleY(1); } }
+            .nh-eq-bar { width: 4px; height: 34px; border-radius: 3px; background: linear-gradient(180deg, #fbbf24 0%, #e50914 100%); animation: nhEqBounce 0.9s ease-in-out infinite; }
+            .nh-splayer-grid { display: grid; grid-template-columns: ${upNextList.length ? '1.35fr 1fr' : '1fr'}; gap: 16px; align-items: start; }
+            @media (max-width: 768px) { .nh-splayer-grid { grid-template-columns: 1fr; } }
+        </style>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <span style="font-size:12px;font-weight:800;color:#fbbf24;letter-spacing:0.5px;">🎧 NOLANHUB STUDIO PLAYER</span>
+            <button class="btn-red" onclick="closeMainModal()">✕ Close</button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">
+            <button class="${isAudio ? 'btn-red' : 'btn-dark'}" onclick="playSong('${id}','audio')">🎵 Audio Mode</button>
+            <button class="${!isAudio ? 'btn-red' : 'btn-dark'}" onclick="playSong('${id}','video')">🎬 Video Mode</button>
+        </div>
+
+        ${isAudio ? `
+            <div class="nh-splayer-grid">
+                <div style="background:radial-gradient(circle at 20% 20%, rgba(229,9,20,0.24), transparent 60%), linear-gradient(155deg,#19121e,#0b0d14);border:1px solid rgba(229,9,20,0.35);border-radius:16px;padding:16px;box-shadow:0 14px 35px rgba(0,0,0,0.75);">
+                    <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;">
+                        <div style="position:relative;flex-shrink:0;">
+                            <img src="${item.image}" style="width:86px;height:86px;border-radius:14px;object-fit:cover;border:1.5px solid rgba(251,191,36,0.5);box-shadow:0 8px 20px rgba(0,0,0,0.6);">
+                            <span style="position:absolute;top:-6px;left:-6px;background:#11131b;border:1px solid #fbbf24;color:#fbbf24;font-size:9px;font-weight:900;padding:2px 6px;border-radius:6px;">🔥 TOP RWANDA</span>
+                        </div>
+                        <div style="min-width:0;">
+                            <h3 style="font-size:20px;font-weight:900;color:#fff;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${item.title}</h3>
+                            <div style="font-size:13px;color:#cbd5e1;margin-bottom:6px;">${item.creator || "Rwandan Artist"} • <span style="color:#fbbf24;">NolanHub Music</span></div>
+                            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                <span style="background:rgba(255,255,255,0.08);font-size:10px;font-weight:800;padding:3px 8px;border-radius:6px;color:#e5e7eb;">320kbps MP3</span>
+                                <span style="background:rgba(229,9,20,0.2);font-size:10px;font-weight:800;padding:3px 8px;border-radius:6px;color:#ff5c66;">HQ AUDIO</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display:flex;align-items:flex-end;justify-content:center;gap:4px;height:38px;margin-bottom:12px;padding:4px 0;">
+                        ${Array.from({ length: 28 }).map((_, i) => `<span class="nh-eq-bar" style="animation-delay:${(i % 7) * 0.12}s;"></span>`).join("")}
+                    </div>
+
+                    <div style="background:#07080c;border-radius:12px;overflow:hidden;height:96px;border:1px solid rgba(255,255,255,0.08);margin-bottom:12px;">
+                        ${isEmbed
+                            ? `<iframe src="${embed}" style="width:100%;height:145px;margin-top:-26px;border:none;" allow="autoplay;fullscreen"></iframe>`
+                            : `<audio controls autoplay style="width:100%;margin-top:22px;"><source src="${targetUrl}"></audio>`}
+                    </div>
+
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                        <div style="display:flex;gap:6px;">
+                            ${prevSong ? `<button class="btn-dark" style="padding:8px 12px;" onclick="playSong('${prevSong.id}','audio')" title="Previous">⏮</button>` : ""}
+                            ${nextSong ? `<button class="btn-dark" style="padding:8px 12px;" onclick="playSong('${nextSong.id}','audio')" title="Next">⏭</button>` : ""}
+                            <button class="btn-dark" style="padding:8px 12px;" onclick="toggleFavorite('${item.id}')">❤️</button>
+                        </div>
+                        <div style="display:flex;gap:6px;flex:1;justify-content:flex-end;">
+                            <a href="https://wa.me{shareMsg}" target="_blank" class="btn-dark" style="padding:8px 12px;text-decoration:none;font-size:12px;">📤 Share</a>
+                            <a href="${targetUrl || '#'}" target="_blank" class="btn-red" style="padding:8px 14px;text-decoration:none;font-size:12px;">⬇ Download MP3</a>
+                        </div>
+                    </div>
+                </div>
+
+                ${upNextList.length ? `
+                    <div style="background:#0c0e14;border:1px solid rgba(255,255,255,0.09);border-radius:16px;padding:14px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.07);">
+                            <span style="font-size:13px;font-weight:900;color:#fff;">🎵 Up Next on NolanHub</span>
+                            <span style="font-size:11px;color:#9ca3af;">Queue (${upNextList.length})</span>
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:8px;">
+                            ${upNextList.map(nx => `<div onclick="playSong('${nx.id}','audio')" style="display:flex;align-items:center;gap:10px;padding:7px 9px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.05);cursor:pointer;">
+                                <img src="${nx.image}" style="width:40px;height:40px;border-radius:8px;object-fit:cover;flex-shrink:0;">
+                                <div style="flex:1;min-width:0;">
+                                    <div style="font-size:12.5px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${nx.title}</div>
+                                    <div style="font-size:11px;color:#9ca3af;">${nx.creator || "Artist"}</div>
+                                </div>
+                                <span style="color:#e50914;font-size:13px;">▶</span>
+                            </div>`).join("")}
+                        </div>
+                    </div>
+                ` : ""}
+            </div>
+        ` : `
+            <div style="background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9;">
+                ${isEmbed
+                    ? `<iframe src="${embed}" style="width:100%;height:100%;border:none;" allow="autoplay;fullscreen" allowfullscreen></iframe>`
+                    : `<video controls autoplay style="width:100%;height:100%;"><source src="${targetUrl}"></video>`}
+            </div>
+            <div style="display:flex;gap:10px;margin-top:12px;">
+                <a href="${targetUrl || '#'}" target="_blank" class="btn-red" style="flex:1;text-align:center;text-decoration:none;padding:10px;">⬇ Download Video</a>
+                <button class="btn-dark" style="flex:1;" onclick="toggleFavorite('${item.id}')">❤️ Save to Favorites</button>
+            </div>
+        `}
+    `;
     modal.style.display = "flex";
 };
-
 window.openNewsReader = function(id) {
     const n = allNews.find(x => x.id === id);
     if (!n) return;
