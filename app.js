@@ -939,6 +939,8 @@ window.saveMedia = async function() {
     const title = document.getElementById("mTitle").value.trim();
     const creator = document.getElementById("mCreator").value.trim();
     const image = document.getElementById("mImage").value.trim();
+    const bannerImage = (document.getElementById("mBannerImage")?.value || "").trim();
+    const description = (document.getElementById("mDesc")?.value || "").trim();
     const genre = (document.getElementById("mGenre")?.value || "").trim().toUpperCase();
 
     if (type === "music") {
@@ -964,7 +966,6 @@ window.saveMedia = async function() {
 
     if (!title || !parts.length) return alert("Please enter the title and at least one Part/Episode link!");
 
-    // SMART AUTO-MERGE: Huriza Seasons, Episodes, cyangwa Part A, B, C mu ikarita imwe!
     const existingItem = allMedia.find(m =>
         (m.type || "movie") === type &&
         (m.title || "").trim().toLowerCase() === title.toLowerCase()
@@ -977,7 +978,12 @@ window.saveMedia = async function() {
         const mergedParts = [...oldParts, ...parts];
         await fetch(DB_URL + "/media/" + existingItem.id + ".json", {
             method: "PATCH",
-            body: JSON.stringify({ parts: mergedParts, link: mergedParts[0].link })
+            body: JSON.stringify({
+                parts: mergedParts,
+                link: mergedParts[0].link,
+                ...(bannerImage ? { bannerImage } : {}),
+                ...(description ? { description } : {})
+            })
         });
         openAdminDashboard(type === "series" ? "series" : "movies");
         return;
@@ -985,7 +991,7 @@ window.saveMedia = async function() {
 
     await fetch(DB_URL + "/media.json", {
         method: "POST",
-        body: JSON.stringify({ type, title, creator, genre, image, link: parts[0].link, parts, views: 0 })
+        body: JSON.stringify({ type, title, creator, genre, image, bannerImage, description, link: parts[0].link, parts, views: 0 })
     });
     openAdminDashboard(type === "series" ? "series" : "movies");
 };
