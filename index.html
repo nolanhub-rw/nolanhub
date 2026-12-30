@@ -119,22 +119,74 @@
     </header>
 
     <section id="heroSec" class="sec-wrap"></section>
-        <!-- CINEMA SOCIAL MEDIA BANNER (HEJURU YA TOP 10) -->
-    <section class="sec-wrap" style="margin-top:16px;margin-bottom:20px;">
-        <div style="position:relative;overflow:hidden;padding:18px 24px;border-radius:16px;background:linear-gradient(125deg, #2b0912 0%, #121521 48%, #26180a 100%);border:1.5px solid rgba(251,191,36,0.45);box-shadow:0 12px 32px rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;">
-            <div style="position:absolute;inset:0;background:url('https://unsplash.com') center/cover no-repeat;opacity:0.14;pointer-events:none;"></div>
-            <div style="position:relative;z-index:2;display:flex;align-items:center;gap:14px;flex:1;min-width:250px;">
-                <span style="font-size:34px;filter:drop-shadow(0 4px 10px rgba(229,9,20,0.6));">🚀</span>
+    <!-- CINEMA SOCIAL MEDIA BANNER (EXACT SPEAKER + CINEMA REEL + GLOW BUTTONS) -->
+    <section class="sec-wrap" style="margin-top:16px;margin-bottom:22px;">
+        <style>
+            .nh-soc-pro {
+                position: relative;
+                overflow: hidden;
+                padding: 22px 26px;
+                border-radius: 18px;
+                background:
+                    radial-gradient(circle at 12% 50%, rgba(229, 9, 20, 0.34) 0%, transparent 48%),
+                    radial-gradient(circle at 60% 50%, rgba(245, 158, 11, 0.14) 0%, transparent 55%),
+                    linear-gradient(110deg, #270811 0%, #111625 48%, #0d1320 100%);
+                border: 1.5px solid transparent;
+                background-clip: padding-box;
+                box-shadow: 0 14px 36px rgba(0,0,0,0.85), inset 0 0 0 1.5px rgba(245,158,11,0.45);
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 18px;
+            }
+            .nh-soc-pro-bg {
+                position: absolute;
+                inset: 0;
+                background: url('https://unsplash.com') 65% center/cover no-repeat;
+                opacity: 0.22;
+                mix-blend-mode: luminosity;
+                pointer-events: none;
+            }
+            .nh-soc-pro-waves {
+                position: absolute;
+                inset: 0;
+                background-image: repeating-linear-gradient(90deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 2px, transparent 2px, transparent 7px);
+                mask-image: radial-gradient(ellipse 35% 40% at 48% 50%, #000 10%, transparent 75%);
+                -webkit-mask-image: radial-gradient(ellipse 35% 40% at 48% 50%, #000 10%, transparent 75%);
+                pointer-events: none;
+            }
+            .nh-soc-left { position: relative; z-index: 2; display: flex; align-items: center; gap: 16px; flex: 1; min-width: 260px; }
+            .nh-soc-speaker { font-size: 46px; line-height: 1; transform: rotate(-10deg); filter: drop-shadow(0 6px 16px rgba(229,9,20,0.75)); flex-shrink: 0; }
+            .nh-soc-right { position: relative; z-index: 2; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+            .nh-sbtn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 12px; font-size: 13.5px; font-weight: 800; text-decoration: none; color: #fff; transition: transform 0.2s ease, box-shadow 0.2s ease; }
+            .nh-sbtn:hover { transform: translateY(-2px); }
+            .nh-sbtn-wa { background: linear-gradient(135deg, #25D366, #128C7E); box-shadow: 0 0 18px rgba(37,211,102,0.5); border: 1px solid rgba(255,255,255,0.25); }
+            .nh-sbtn-fb { background: linear-gradient(135deg, #2563eb, #1d4ed8); box-shadow: 0 0 18px rgba(37,99,235,0.5); border: 1px solid rgba(255,255,255,0.25); }
+            .nh-sbtn-ig { background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%); box-shadow: 0 0 18px rgba(220,39,67,0.5); border: 1px solid rgba(255,255,255,0.25); }
+            .nh-sbtn-tt { background: #090b10; box-shadow: 0 0 16px rgba(255,255,255,0.18), -2px 0 10px rgba(0,242,234,0.35), 2px 0 10px rgba(255,0,80,0.35); border: 1px solid rgba(255,255,255,0.35); }
+            @media (max-width: 768px) {
+                .nh-soc-pro { padding: 16px; }
+                .nh-soc-speaker { font-size: 36px; }
+                .nh-soc-right { width: 100%; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+                .nh-sbtn { justify-content: center; padding: 10px 12px; font-size: 13px; }
+            }
+        </style>
+        <div class="nh-soc-pro">
+            <div class="nh-soc-pro-bg"></div>
+            <div class="nh-soc-pro-waves"></div>
+            <div class="nh-soc-left">
+                <div class="nh-soc-speaker">📣</div>
                 <div>
-                    <h3 style="font-size:clamp(16px,2.2vw,20px);font-weight:900;color:#fff;margin-bottom:3px;">Follow <span style="color:#e50914;">NolanHub</span> Official Channels</h3>
-                    <p style="font-size:12.5px;color:#e5e7eb;opacity:0.9;">Stay updated with the latest translated movies, series, music & trending showbiz news!</p>
+                    <h3 style="font-size:clamp(18px,2.5vw,24px);font-weight:900;color:#fff;margin-bottom:4px;line-height:1.15;">Follow <span style="color:#ff2a38;">NolanHub</span> <span style="color:#fbbf24;">Official</span></h3>
+                    <p style="font-size:13px;color:#e5e7eb;opacity:0.92;">Never miss out on new translated movies, hot music & trending showbiz news every day!</p>
                 </div>
             </div>
-            <div style="position:relative;z-index:2;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
-                <a href=" https://nolanhub-rw.github.io/nolanhub/" target="_blank" rel="noopener" style="background:#25D366;color:#000;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:900;text-decoration:none;display:inline-flex;align-items:center;gap:6px;box-shadow:0 0 16px rgba(37,211,102,0.45);">💬 WhatsApp</a>
-                <a href="https://web.facebook.com/profile.php?id=61598376950006" target="_blank" rel="noopener" style="background:#1877F2;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;gap:6px;box-shadow:0 0 16px rgba(24,119,242,0.45);">📘 Facebook</a>
-                <a href="https://instagram.com/nolanhubofficial/" target="_blank" rel="noopener" style="background:linear-gradient(45deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888);color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;gap:6px;box-shadow:0 0 16px rgba(220,39,67,0.45);">📸 Instagram</a>
-                <a href="https://tiktok.com/nolanhub_official/" target="_blank" rel="noopener" style="background:#000000;color:#fff;border:1px solid rgba(255,255,255,0.35);padding:10px 16px;border-radius:10px;font-size:13px;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;gap:6px;box-shadow:0 0 16px rgba(255,255,255,0.2);">🎵 TikTok</a>
+            <div class="nh-soc-right">
+                <a href="https://whatsapp.com/channel/0029VbEB0a7GzzKYDwQLk60Y" target="_blank" rel="noopener" class="nh-sbtn nh-sbtn-wa">💬 WhatsApp</a>
+                <a href="https://web.facebook.com/profile.php?id=61598376950006" target="_blank" rel="noopener" class="nh-sbtn nh-sbtn-fb">📘 Facebook</a>
+                <a href="https:https://www.instagram.com/nolanhubofficial/" target="_blank" rel="noopener" class="nh-sbtn nh-sbtn-ig">📸 Instagram</a>
+                <a href="https://tiktok.com/@nolanhub_official/" target="_blank" rel="noopener" class="nh-sbtn nh-sbtn-tt">🎵 TikTok</a>
             </div>
         </div>
     </section>
