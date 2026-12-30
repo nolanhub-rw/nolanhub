@@ -943,77 +943,27 @@ function renderNews(newsList) {
     box.innerHTML = `
         <style>
             @keyframes nhNewsMarquee { 0% { transform: translateX(0%); } 100% { transform: translateX(-50%); } }
-            .nh-ticker-bar {
-                background: linear-gradient(90deg, #270811 0%, #141724 50%, #241709 100%);
-                border: 1px solid rgba(251,191,36,0.35);
-                border-radius: 12px;
-                padding: 9px 14px;
-                margin-bottom: 14px;
-                display: flex;
-                align-items: center;
-                gap: 12px;
-                overflow: hidden;
-            }
-            .nh-ticker-tag {
-                background: #e50914;
-                color: #fff;
-                font-size: 10.5px;
-                font-weight: 900;
-                padding: 4px 10px;
-                border-radius: 6px;
-                white-space: nowrap;
-                flex-shrink: 0;
-            }
-            .nh-ticker-track {
-                display: inline-block;
-                white-space: nowrap;
-                font-size: 12.5px;
-                font-weight: 700;
-                color: #f3f4f6;
-                animation: nhNewsMarquee 24s linear infinite;
-            }
+            .nh-ticker-bar { background: linear-gradient(90deg, #270811 0%, #141724 50%, #241709 100%); border: 1px solid rgba(251,191,36,0.35); border-radius: 12px; padding: 9px 14px; margin-bottom: 14px; display: flex; align-items: center; gap: 12px; overflow: hidden; }
+            .nh-ticker-tag { background: #e50914; color: #fff; font-size: 10.5px; font-weight: 900; padding: 4px 10px; border-radius: 6px; white-space: nowrap; flex-shrink: 0; }
+            .nh-ticker-track { display: inline-block; white-space: nowrap; font-size: 12.5px; font-weight: 700; color: #f3f4f6; animation: nhNewsMarquee 24s linear infinite; }
             .nh-nhub-wrap { display: grid; grid-template-columns: 1.7fr 1fr; gap: 20px; align-items: start; }
-            .nh-nhero {
-                position: relative;
-                min-height: 360px;
-                border-radius: 18px;
-                overflow: hidden;
-                background: #12141c center/cover no-repeat;
-                border: 1px solid rgba(255,255,255,0.12);
-                display: flex;
-                align-items: flex-end;
-                cursor: pointer;
-                margin-bottom: 14px;
-                box-shadow: 0 16px 40px rgba(0,0,0,0.75);
-            }
-            .nh-nhero-ov {
-                position: absolute;
-                inset: 0;
-                background: linear-gradient(0deg, rgba(8,9,12,0.98) 4%, rgba(8,9,12,0.62) 48%, rgba(8,9,12,0.12) 100%);
-            }
+            .nh-nhero { position: relative; min-height: 360px; border-radius: 18px; overflow: hidden; background: #12141c center/cover no-repeat; border: 1px solid rgba(255,255,255,0.12); display: flex; align-items: flex-end; cursor: pointer; margin-bottom: 14px; box-shadow: 0 16px 40px rgba(0,0,0,0.75); }
+            .nh-nhero-ov { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(8,9,12,0.98) 4%, rgba(8,9,12,0.62) 48%, rgba(8,9,12,0.12) 100%); }
             .nh-n3grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-            .nh-t5-news {
-                background: linear-gradient(160deg, #1b0b10 0%, #11131b 60%, #0c0e14 100%);
-                border: 1px solid rgba(245,158,11,0.3);
-                border-radius: 18px;
-                padding: 18px;
-            }
+            .nh-t5-news { background: linear-gradient(160deg, #1b0b10 0%, #11131b 60%, #0c0e14 100%); border: 1px solid rgba(245,158,11,0.3); border-radius: 18px; padding: 18px; }
             @media (max-width: 860px) {
                 .nh-nhub-wrap { grid-template-columns: 1fr; gap: 18px; }
                 .nh-nhero { min-height: 290px; }
                 .nh-n3grid { grid-template-columns: 1fr; gap: 10px; }
             }
         </style>
-
         <div class="nh-ticker-bar">
             <span class="nh-ticker-tag">⚡ BREAKING</span>
             <div style="overflow:hidden;flex:1;">
                 <div class="nh-ticker-track">${tickerText}   •   ${tickerText}</div>
             </div>
         </div>
-
         ${tabsHtml}
-
         <div class="nh-nhub-wrap">
             <div>
                 <div class="nh-nhero" style="background-image:url('${heroItem.image || 'https://unsplash.com'}');" onclick="openNewsReader('${heroItem.id}')">
@@ -1031,7 +981,6 @@ function renderNews(newsList) {
                         </div>
                     </div>
                 </div>
-
                 ${subItems.length ? `<div class="nh-n3grid">
                     ${subItems.map(n => `<div class="card" style="cursor:pointer;" onclick="openNewsReader('${n.id}')">
                         <div style="position:relative;">
@@ -1048,7 +997,6 @@ function renderNews(newsList) {
                     </div>`).join("")}
                 </div>` : ""}
             </div>
-
             <div class="nh-t5-news">
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.08);">
                     <div>
