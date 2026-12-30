@@ -857,6 +857,8 @@ window.openAddModal = function(kind) {
                 <input id="mGenre" class="inp" placeholder="Genre (ACTION, HORROR, ROMANCE)">
             </div>
             <input id="mImage" class="inp" placeholder="Poster Image URL">
+            <input id="mBannerImage" class="inp" placeholder="4K Wide Hero Banner URL (16:9 - Optional)">
+<input id="mDesc" class="inp" placeholder="Short Story Summary / Synopsis (Optional)">
             <div style="font-size:13px;font-weight:800;margin:8px 0 6px;color:#fbbf24;">${isSer ? 'Seasons & Episodes:' : 'Movie Parts (Part A, Part B, Part C...):'}</div>
             <div id="partsInputsList">
                 <div class="nh-part-row" style="display:grid;grid-template-columns:${isSer ? '1fr 1fr 2fr' : '1fr 2fr'};gap:6px;margin-bottom:8px;">
