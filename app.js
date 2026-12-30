@@ -780,20 +780,9 @@ function renderMovies(movies) {
         { id: "ROMANCE", label: "❤️ Romance" }
     ];
 
-    const creators = ["ALL", ...new Set(movies.map(m => m.creator).filter(Boolean))];
-
-    if (pills) {
-        pills.style.flexDirection = "column";
-        pills.innerHTML = `
-            <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;">
-                ${mainTabs.map(t => `<button class="pill ${activeMovieTab === t.id ? 'active' : ''}" onclick="activeMovieTab='${t.id}';renderAll()">${t.label}</button>`).join("")}
-            </div>
-            ${creators.length > 1 ? `<div style="display:flex;gap:6px;overflow-x:auto;padding-top:4px;">
-                ${creators.map(c => `<button class="pill ${activeInterpreter === c ? 'active' : ''}" style="font-size:11.5px;padding:5px 12px;" onclick="activeInterpreter='${c}';renderAll()">${c === 'ALL' ? '🎙️ All Interpreters' : c}</button>`).join("")}
-            </div>` : ""}
-        `;
+     if (pills) {
+        pills.innerHTML = mainTabs.map(t => `<button class="pill ${activeMovieTab === t.id ? 'active' : ''}" onclick="activeMovieTab='${t.id}';renderAll()">${t.label}</button>`).join("");
     }
-
     let filtered = movies.slice();
     if (activeMovieTab === "NEW") filtered = filtered.slice(0, 12);
     else if (activeMovieTab === "SERIES") filtered = filtered.filter(m => m.type === "series");
