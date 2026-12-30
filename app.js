@@ -117,14 +117,14 @@ function formatDuration(sec) {
     if (m > 0) return m + "m " + s + "s";
     return s + "s";
 }
-
 // 3. LOAD DATA
 async function loadData() {
     try {
-        const [mRes, nRes, uRes] = await Promise.all([
+        const [mRes, nRes, uRes, iRes] = await Promise.all([
             fetch(DB_URL + "/media.json"),
             fetch(DB_URL + "/news.json"),
-            fetch(DB_URL + "/users.json")
+            fetch(DB_URL + "/users.json"),
+            fetch(DB_URL + "/interpreters.json")
         ]);
         const mData = await mRes.json();
         const nData = await nRes.json();
@@ -132,10 +132,10 @@ async function loadData() {
         allMedia = mData ? Object.keys(mData).map(k => ({ id: k, ...mData[k] })).reverse() : [];
         allNews = nData ? Object.keys(nData).map(k => ({ id: k, ...nData[k] })).reverse() : [];
         allUsers = uData ? Object.keys(uData).map(k => ({ id: k, ...uData[k] })).reverse() : [];
+        allInterpreters = (await iRes.json()) || {};
     } catch (e) { console.error(e); }
     renderAll();
 }
-
 async function recordUserActivity(item) {
     if (!currentUser || isSuperAdmin()) return;
     try {
