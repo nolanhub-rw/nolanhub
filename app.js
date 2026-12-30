@@ -609,20 +609,24 @@ function toEmbedUrl(url) {
     return url;
 }
 
-// 6. BODYGUARD & RAMAYANA STYLE: EPISODES & MULTI-PART WATCH / DOWNLOAD HUB
-window.openMediaDetails = function(id, partIndex) {
+// 6. MULTI-SEASON SERIES & MULTI-PART MOVIES (PART A, B, C) WATCH / DOWNLOAD HUB
+window.openMediaDetails = function(id, partIndex, selectedSeason) {
     const item = allMedia.find(m => m.id === id);
     if (!item) return;
 
     fetch(DB_URL + "/media/" + id + "/views.json", { method: "PUT", body: JSON.stringify((item.views || 0) + 1) });
     recordUserActivity(item);
 
-    const parts = (Array.isArray(item.parts) && item.parts.length)
-        ? item.parts
-        : [{ label: item.type === "series" ? "Episode 1" : "Full Movie", link: item.link || "" }];
+    const allParts = (Array.isArray(item.parts) && item.parts.length)
+        ? item.parts.map(p => ({ season: p.season || "Season 1", label: p.label || "Part A", link: p.link || "" }))
+        : [{ season: "Season 1", label: item.type === "series" ? "Episode 1" : "Part A", link: item.link || "" }];
 
-    const activeIdx = Math.min(Math.max(0, Number(partIndex) || 0), parts.length - 1);
-    const activePart = parts[activeIdx];
+    const seasons = [...new Set(allParts.map(p => p.season))];
+    const activeSeason = (selectedSeason && seasons.includes(selectedSeason)) ? selectedSeason : seasons[0];
+    const visibleParts = item.type === "series" ? allParts.filter(p => p.season === activeSeason) : allParts;
+
+    const activeIdx = Math.min(Math.max(0, Number(partIndex) || 0), visibleParts.length - 1);
+    const activePart = visibleParts[activeIdx];
     const embed = toEmbedUrl(activePart.link);
     const isEmbed = embed.includes("/preview") || embed.includes("youtube.com") || embed.includes("youtu.be");
 
@@ -641,24 +645,30 @@ window.openMediaDetails = function(id, partIndex) {
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
             <h2 style="font-size:24px;font-weight:900;color:#fff;margin:0;">${item.title}</h2>
             ${item.genre ? `<span style="background:#e50914;color:#fff;font-size:11px;font-weight:900;padding:4px 10px;border-radius:6px;text-transform:uppercase;">${item.genre}</span>` : ""}
-            ${item.type === "series" ? `<span style="background:#f59e0b;color:#000;font-size:11px;font-weight:900;padding:4px 10px;border-radius:6px;text-transform:uppercase;">SEASON</span>` : ""}
+            ${item.type === "series" ? `<span style="background:#f59e0b;color:#000;font-size:11px;font-weight:900;padding:4px 10px;border-radius:6px;text-transform:uppercase;">${seasons.length} SEASON(S)</span>` : ""}
         </div>
 
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:18px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
             <div style="display:inline-flex;align-items:center;gap:8px;background:#1a1d29;border:1px solid rgba(255,255,255,0.12);padding:6px 14px;border-radius:20px;font-size:13px;font-weight:800;color:#fff;">
                 <span>🎙️</span> <span>${item.creator || "Translated"}</span>
             </div>
             <button class="btn-dark" style="padding:7px 14px;font-size:12.5px;" onclick="toggleFavorite('${item.id}')">❤️ Save to Favorites</button>
         </div>
 
-        <div style="font-size:16px;font-weight:900;color:#fff;margin-bottom:12px;">Watch / Download</div>
+        ${item.type === "series" && seasons.length > 0 ? `
+            <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.08);">
+                ${seasons.map(s => `<button class="${s === activeSeason ? 'btn-red' : 'btn-dark'}" style="padding:7px 14px;font-size:12.5px;white-space:nowrap;" onclick="openMediaDetails('${item.id}', 0, '${s.replace(/'/g, "\\'")}')">📺 ${s}</button>`).join("")}
+            </div>
+        ` : ""}
+
+        <div style="font-size:16px;font-weight:900;color:#fff;margin-bottom:10px;">Watch / Download ${item.type === "series" ? `(${activeSeason})` : ""}</div>
         <div style="display:flex;flex-direction:column;gap:10px;">
-            ${parts.map((p, idx) => {
+            ${visibleParts.map((p, idx) => {
                 const isPlaying = idx === activeIdx;
                 return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:${isPlaying ? 'rgba(229,9,20,0.12)' : '#141722'};border:1px solid ${isPlaying ? '#e50914' : 'rgba(255,255,255,0.09)'};border-radius:12px;padding:12px 14px;">
                     <div style="font-size:14.5px;font-weight:800;color:#fff;">${p.label} ${isPlaying ? '<span style="font-size:11px;color:#ff4d56;margin-left:6px;">(Now Playing)</span>' : ''}</div>
                     <div style="display:flex;gap:8px;flex-shrink:0;">
-                        <button class="btn-red" style="padding:8px 14px;font-size:13px;" onclick="openMediaDetails('${item.id}', ${idx})">▶ Watch</button>
+                        <button class="btn-red" style="padding:8px 14px;font-size:13px;" onclick="openMediaDetails('${item.id}', ${idx}, '${activeSeason.replace(/'/g, "\\'")}')">▶ Watch</button>
                         <a href="${p.link || '#'}" target="_blank" class="btn-dark" style="padding:8px 14px;font-size:13px;text-decoration:none;">⬇ Download</a>
                     </div>
                 </div>`;
@@ -710,15 +720,19 @@ window.openNewsReader = function(id) {
     modal.style.display = "flex";
 };
 
-// 7. ADMIN ADD MODAL WITH DYNAMIC PARTS / EPISODES BUILDER
+// 7. ADMIN ADD MODAL (SUPPORTS MULTI-SEASON SERIES & MULTI-PART MOVIES A, B, C)
 window.addPartRowInput = function(kind) {
     const container = document.getElementById("partsInputsList");
     const count = container.children.length + 1;
-    const defaultLabel = kind === "series" ? ("Episode " + count) : ("Part " + String.fromCharCode(64 + count));
+    const isSer = kind === "series";
+    const defaultLabel = isSer ? ("Episode " + count) : ("Part " + String.fromCharCode(64 + count));
     const row = document.createElement("div");
     row.className = "nh-part-row";
-    row.style.cssText = "display:grid;grid-template-columns:1fr 2fr auto;gap:6px;margin-bottom:8px;";
+    row.style.cssText = isSer
+        ? "display:grid;grid-template-columns:1fr 1fr 2fr auto;gap:6px;margin-bottom:8px;"
+        : "display:grid;grid-template-columns:1fr 2fr auto;gap:6px;margin-bottom:8px;";
     row.innerHTML = `
+        ${isSer ? `<input class="inp part-season" style="margin:0;" value="Season 1" placeholder="Season 1">` : `<input type="hidden" class="part-season" value="Season 1">`}
         <input class="inp part-lbl" style="margin:0;" value="${defaultLabel}" placeholder="Part / Ep Name">
         <input class="inp part-url" style="margin:0;" placeholder="Video / Google Drive Link">
         <button type="button" onclick="this.parentElement.remove()" style="background:#7f1d1d;color:#fff;border:none;border-radius:8px;padding:0 10px;cursor:pointer;">✕</button>
@@ -733,29 +747,33 @@ window.openAddModal = function(kind) {
         const isSer = kind === "series";
         const firstLbl = isSer ? "Episode 1" : "Part A";
         body.innerHTML = `
-            <h3 style="margin-bottom:12px;">+ Add ${isSer ? 'Series (Episodes)' : 'Movie (Single or Multi-Part)'}</h3>
+            <h3 style="margin-bottom:12px;">+ Add ${isSer ? 'Series (Multi-Season & Episodes)' : 'Movie (Single or Part A, B, C)'}</h3>
             <input type="hidden" id="mType" value="${kind}">
-            <input id="mTitle" class="inp" placeholder="Title (e.g. ${isSer ? 'Bodyguard' : 'Ramayana: Rise of A Legend'})">
+            <input id="mTitle" class="inp" placeholder="Title (e.g. ${isSer ? 'Money Heist' : 'Ramayana'})">
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                <input id="mCreator" class="inp" placeholder="Interpreter (e.g. Rocky Kimomo, PK)">
-                <input id="mGenre" class="inp" placeholder="Genre (e.g. ACTION, INDIAN, DRAMA)">
+                <input id="mCreator" class="inp" placeholder="Interpreter (e.g. Rocky, Junior Giti)">
+                <input id="mGenre" class="inp" placeholder="Genre (ACTION, HORROR, ROMANCE)">
             </div>
             <input id="mImage" class="inp" placeholder="Poster Image URL">
-            <div style="font-size:13px;font-weight:800;margin:8px 0 6px;color:#fbbf24;">${isSer ? 'Episodes List:' : 'Parts List (Leave 1 row if Single Movie):'}</div>
+            <div style="font-size:13px;font-weight:800;margin:8px 0 6px;color:#fbbf24;">${isSer ? 'Seasons & Episodes:' : 'Movie Parts (Part A, Part B, Part C...):'}</div>
             <div id="partsInputsList">
-                <div class="nh-part-row" style="display:grid;grid-template-columns:1fr 2fr;gap:6px;margin-bottom:8px;">
+                <div class="nh-part-row" style="display:grid;grid-template-columns:${isSer ? '1fr 1fr 2fr' : '1fr 2fr'};gap:6px;margin-bottom:8px;">
+                    ${isSer ? `<input class="inp part-season" style="margin:0;" value="Season 1" placeholder="Season 1">` : `<input type="hidden" class="part-season" value="Season 1">`}
                     <input class="inp part-lbl" style="margin:0;" value="${firstLbl}" placeholder="Part / Ep Name">
                     <input class="inp part-url" style="margin:0;" placeholder="Video / Google Drive Link">
                 </div>
             </div>
-            <button type="button" class="btn-dark" style="width:100%;margin-bottom:12px;border:1px dashed rgba(255,255,255,0.3);" onclick="addPartRowInput('${kind}')">+ Add Another ${isSer ? 'Episode' : 'Part (Part B, Part C...)'}</button>
+            <button type="button" class="btn-dark" style="width:100%;margin-bottom:12px;border:1px dashed rgba(255,255,255,0.3);" onclick="addPartRowInput('${kind}')">+ Add Another ${isSer ? 'Episode / Season' : 'Part (Part B, Part C...)'}</button>
             <div style="display:flex;gap:8px;"><button class="btn-red" style="flex:1;" onclick="saveMedia()">Save ${isSer ? 'Series' : 'Movie'}</button><button class="btn-dark" onclick="openAdminDashboard()">Back</button></div>
         `;
     } else if (kind === "music") {
         body.innerHTML = `<h3 style="margin-bottom:12px;">+ Add Song</h3>
             <input type="hidden" id="mType" value="music">
             <input id="mTitle" class="inp" placeholder="Song Title">
-            <input id="mCreator" class="inp" placeholder="Artist Name">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <input id="mCreator" class="inp" placeholder="Artist Name">
+                <input id="mGenre" class="inp" placeholder="Genre (RWANDAN, AFROBEATS, GOSPEL, HIPHOP)">
+            </div>
             <input id="mImage" class="inp" placeholder="Cover Image URL">
             <input id="mLink" class="inp" placeholder="Video / Google Drive Link">
             <input id="mAudioLink" class="inp" placeholder="Audio Link (Optional)">
@@ -770,21 +788,22 @@ window.openAddModal = function(kind) {
     modal.style.display = "flex";
 };
 
-// ADD NEW EPISODE OR PART TO AN EXISTING MOVIE / SERIES LATER
 window.openAddPartModal = function(mediaId) {
     const item = allMedia.find(m => m.id === mediaId);
     if (!item) return;
+    const isSer = item.type === "series";
     const nextNum = (Array.isArray(item.parts) ? item.parts.length : 1) + 1;
-    const suggested = item.type === "series" ? ("Episode " + nextNum) : ("Part " + String.fromCharCode(64 + nextNum));
+    const suggested = isSer ? ("Episode " + nextNum) : ("Part " + String.fromCharCode(64 + nextNum));
 
     const modal = document.getElementById("mainModal");
     const body = document.getElementById("mainModalBody");
     body.innerHTML = `
-        <h3 style="margin-bottom:10px;">+ Add Part / Episode to "${item.title}"</h3>
+        <h3 style="margin-bottom:10px;">+ Add ${isSer ? 'Episode / Season' : 'Part'} to "${item.title}"</h3>
+        ${isSer ? `<input id="newPartSeason" class="inp" value="Season 1" placeholder="Season (e.g. Season 1, Season 2)">` : `<input type="hidden" id="newPartSeason" value="Season 1">`}
         <input id="newPartLbl" class="inp" value="${suggested}" placeholder="e.g. Episode ${nextNum} or Part B">
         <input id="newPartUrl" class="inp" placeholder="Video / Google Drive Link">
         <div style="display:flex;gap:8px;">
-            <button class="btn-red" style="flex:1;" onclick="appendPartToMedia('${mediaId}')">Save Part / Episode</button>
+            <button class="btn-red" style="flex:1;" onclick="appendPartToMedia('${mediaId}')">Save</button>
             <button class="btn-dark" onclick="openAdminDashboard()">Cancel</button>
         </div>
     `;
@@ -794,14 +813,15 @@ window.openAddPartModal = function(mediaId) {
 window.appendPartToMedia = async function(mediaId) {
     const item = allMedia.find(m => m.id === mediaId);
     if (!item) return;
+    const season = (document.getElementById("newPartSeason")?.value || "Season 1").trim();
     const lbl = (document.getElementById("newPartLbl").value || "").trim();
     const url = (document.getElementById("newPartUrl").value || "").trim();
     if (!lbl || !url) return alert("Both label and link are required!");
 
     const existing = Array.isArray(item.parts) && item.parts.length
         ? item.parts
-        : [{ label: item.type === "series" ? "Episode 1" : "Part A", link: item.link || "" }];
-    existing.push({ label: lbl, link: url });
+        : [{ season: "Season 1", label: item.type === "series" ? "Episode 1" : "Part A", link: item.link || "" }];
+    existing.push({ season, label: lbl, link: url });
 
     await fetch(DB_URL + "/media/" + mediaId + ".json", {
         method: "PATCH",
@@ -815,6 +835,7 @@ window.saveMedia = async function() {
     const title = document.getElementById("mTitle").value.trim();
     const creator = document.getElementById("mCreator").value.trim();
     const image = document.getElementById("mImage").value.trim();
+    const genre = (document.getElementById("mGenre")?.value || "").trim().toUpperCase();
 
     if (type === "music") {
         const link = document.getElementById("mLink").value.trim();
@@ -822,29 +843,48 @@ window.saveMedia = async function() {
         if (!title || !link) return alert("Title and Link are required!");
         await fetch(DB_URL + "/media.json", {
             method: "POST",
-            body: JSON.stringify({ type, title, creator, image, link, audioLink, views: 0 })
+            body: JSON.stringify({ type, title, creator, genre, image, link, audioLink, views: 0 })
         });
         openAdminDashboard("music");
         return;
     }
 
-    const genre = (document.getElementById("mGenre")?.value || "").trim().toUpperCase();
     const rows = document.querySelectorAll(".nh-part-row");
     const parts = [];
     rows.forEach(r => {
+        const season = (r.querySelector(".part-season")?.value || "Season 1").trim();
         const lbl = r.querySelector(".part-lbl").value.trim();
         const url = r.querySelector(".part-url").value.trim();
-        if (lbl && url) parts.push({ label: lbl, link: url });
+        if (lbl && url) parts.push({ season, label: lbl, link: url });
     });
 
     if (!title || !parts.length) return alert("Please enter the title and at least one Part/Episode link!");
+
+    // SMART AUTO-MERGE: Huriza Seasons, Episodes, cyangwa Part A, B, C mu ikarita imwe!
+    const existingItem = allMedia.find(m =>
+        (m.type || "movie") === type &&
+        (m.title || "").trim().toLowerCase() === title.toLowerCase()
+    );
+
+    if (existingItem) {
+        const oldParts = (Array.isArray(existingItem.parts) && existingItem.parts.length)
+            ? existingItem.parts
+            : [{ season: "Season 1", label: type === "series" ? "Episode 1" : "Part A", link: existingItem.link || "" }];
+        const mergedParts = [...oldParts, ...parts];
+        await fetch(DB_URL + "/media/" + existingItem.id + ".json", {
+            method: "PATCH",
+            body: JSON.stringify({ parts: mergedParts, link: mergedParts[0].link })
+        });
+        openAdminDashboard(type === "series" ? "series" : "movies");
+        return;
+    }
+
     await fetch(DB_URL + "/media.json", {
         method: "POST",
         body: JSON.stringify({ type, title, creator, genre, image, link: parts[0].link, parts, views: 0 })
     });
     openAdminDashboard(type === "series" ? "series" : "movies");
 };
-
 window.saveNews = async function() {
     const payload = {
         title: document.getElementById("nTitle").value.trim(),
