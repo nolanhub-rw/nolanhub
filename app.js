@@ -820,31 +820,92 @@ function renderMovies(movies) {
         </div>`;
     }).join("");
 }
-
 function renderMusic(songs) {
     const box = document.getElementById("musicMaster");
     if (!box) return;
-    if (!songs.length) { box.innerHTML = `<p style="color:#9ca3af;font-size:14px;">No songs added yet.</p>`; return; }
-    box.innerHTML = `<div class="media-grid">
-        ${songs.map(s => `<div class="card">
-            <div class="card-poster" style="aspect-ratio:1/1;" onclick="playSong('${s.id}','video')">
-                <span class="card-badge">🎵 SONG</span>
-                <img src="${s.image}" loading="lazy">
-            </div>
-            <div class="card-body">
-                <div>
-                    <div class="card-title">${s.title}</div>
-                    <div class="card-meta">${s.creator || "Artist"} • 🎧 ${s.views || 0}</div>
-                </div>
-                <div class="card-btns">
-                    <button class="btn-red" onclick="playSong('${s.id}','video')">▶ Play</button>
-                    <button class="btn-dark" onclick="toggleFavorite('${s.id}')">❤️</button>
-                </div>
-            </div>
-        </div>`).join("")}
-    </div>`;
-}
 
+    const musicTabs = [
+        { id: "ALL", label: "🎵 All Music" },
+        { id: "NEW", label: "🆕 New" },
+        { id: "POPULAR", label: "⭐ Popular" },
+        { id: "HIPHOP", label: "🎤 Hip Hop / Trap" },
+        { id: "RNB", label: "💜 R&B" },
+        { id: "AFROBEATS", label: "🌍 Afrobeats" }
+    ];
+
+    const tabsHtml = `<div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;margin-bottom:14px;">
+        ${musicTabs.map(t => `<button class="pill ${activeMusicTab === t.id ? 'active' : ''}" onclick="activeMusicTab='${t.id}';renderAll()">${t.label}</button>`).join("")}
+    </div>`;
+
+    let filtered = songs.slice();
+    if (activeMusicTab === "NEW") filtered = filtered.slice(0, 12);
+    else if (activeMusicTab === "POPULAR") filtered.sort((a, b) => (b.views || 0) - (a.views || 0));
+    else if (activeMusicTab !== "ALL") {
+        filtered = filtered.filter(s => (s.genre || "").toUpperCase().replace(/[^A-Z]/g, "").includes(activeMusicTab));
+    }
+
+    if (!songs.length) {
+        box.innerHTML = tabsHtml + `<p style="color:#9ca3af;font-size:14px;">No songs added yet. Use Admin Dashboard (+ Song) to upload!</p>`;
+        return;
+    }
+
+    const top10Songs = songs.slice().sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 10);
+
+    box.innerHTML = `
+        ${tabsHtml}
+        <style>
+            .nh-mhub-wrap { display: grid; grid-template-columns: 1.75fr 1fr; gap: 20px; align-items: start; }
+            .nh-mhub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 14px; }
+            .nh-t10-songs { background: linear-gradient(160deg, #1b0b10 0%, #11131b 60%, #0c0e14 100%); border: 1px solid rgba(245,158,11,0.3); border-radius: 16px; padding: 18px; }
+            @media (max-width: 860px) {
+                .nh-mhub-wrap { grid-template-columns: 1fr; gap: 18px; }
+                .nh-mhub-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+            }
+        </style>
+        <div class="nh-mhub-wrap">
+            <div>
+                ${filtered.length ? `<div class="nh-mhub-grid">
+                    ${filtered.map(s => `<div class="card">
+                        <div class="card-poster" style="aspect-ratio:1/1;" onclick="playSong('${s.id}','audio')">
+                            <span class="card-badge">${s.genre || '🎵 HQ'}</span>
+                            <img src="${s.image}" loading="lazy">
+                        </div>
+                        <div class="card-body">
+                            <div>
+                                <div class="card-title">${s.title}</div>
+                                <div class="card-meta">${s.creator || "Artist"}</div>
+                            </div>
+                            <div class="card-btns">
+                                <button class="btn-red" onclick="playSong('${s.id}','audio')">▶ Play</button>
+                                <button class="btn-dark" onclick="toggleFavorite('${s.id}')">❤️</button>
+                            </div>
+                        </div>
+                    </div>`).join("")}
+                </div>` : `<p style="color:#9ca3af;font-size:14px;">No songs found in this category yet.</p>`}
+            </div>
+
+            <div class="nh-t10-songs">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.08);">
+                    <div>
+                        <div style="font-size:21px;font-weight:900;color:#fff;line-height:1.15;">👑 Top 10 <span style="color:#fbbf24;display:block;font-size:25px;">Songs</span></div>
+                        <div style="font-size:11.5px;color:#9ca3af;margin-top:3px;">Trending tracks in Rwanda</div>
+                    </div>
+                    <div style="font-size:40px;">🎧</div>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                    ${top10Songs.map((s, idx) => `<div onclick="playSong('${s.id}','audio')" style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.05);cursor:pointer;">
+                        <span style="width:24px;height:24px;border-radius:50%;background:#e50914;color:#fff;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${idx + 1}</span>
+                        <div style="flex:1;min-width:0;">
+                            <div style="font-size:13px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${s.title}</div>
+                            <div style="font-size:11px;color:#9ca3af;">${s.creator || "Artist"}</div>
+                        </div>
+                        <span style="color:#fbbf24;font-size:13px;">▶</span>
+                    </div>`).join("")}
+                </div>
+            </div>
+        </div>
+    `;
+}
 function renderNews(newsList) {
     const box = document.getElementById("newsMaster");
     if (!box) return;
