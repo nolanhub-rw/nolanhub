@@ -28,7 +28,20 @@ window.toggleAuthMode = function() {
     document.getElementById("authSwitchPrompt").innerText = isRegisterMode ? "Already have an account?" : "Don't have an account?";
     document.getElementById("authToggleBtn").innerText = isRegisterMode ? "🔑 Back to Sign In" : "👤+ Create Account";
 };
-
+window.forgotPasswordFlow = async function() {
+    const uname = prompt("Enter your NolanHub Username to reset your password:");
+    if (!uname || !uname.trim()) return;
+    if (uname.trim().toLowerCase() === ADMIN_USER.toLowerCase()) return alert("Admin password reset is locked.");
+    const res = await fetch(DB_URL + "/users.json");
+    const data = await res.json();
+    const usersList = data ? Object.keys(data).map(k => ({ id: k, ...data[k] })) : [];
+    const found = usersList.find(u => (u.username || "").toLowerCase() === uname.trim().toLowerCase());
+    if (!found) return alert("Username not found!");
+    const newPass = prompt("Hello " + found.username + "! Enter your new password:");
+    if (!newPass || newPass.trim().length < 3) return alert("Password must be at least 3 characters.");
+    await fetch(DB_URL + "/users/" + found.id + ".json", { method: "PATCH", body: JSON.stringify({ password: newPass.trim() }) });
+    alert("Password updated! You can now Sign In.");
+};
 window.handleAuthSubmit = async function() {
     const uname = (document.getElementById("authUserInp").value || "").trim();
     const pass = (document.getElementById("authPassInp").value || "").trim();
