@@ -6,6 +6,7 @@ const ADMIN_PASS = "nolan2027";
 let allMedia = [];
 let allNews = [];
 let allUsers = [];
+let allInterpreters = {};
 let currentUser = JSON.parse(localStorage.getItem("nhCurrentUser") || "null");
 let isRegisterMode = false;
 let activeInterpreter = "ALL";
