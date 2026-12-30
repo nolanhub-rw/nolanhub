@@ -1429,7 +1429,39 @@ window.closeMainModal = function() {
     if (b) b.innerHTML = "";
     if (m) m.style.display = "none";
 };
-
+window.renderCommentsSection = function(targetId) {
+    return `<div style="margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.1);">
+        <div style="font-size:15px;font-weight:900;color:#fff;margin-bottom:10px;">💬 Comments</div>
+        <div style="display:flex;gap:8px;margin-bottom:12px;">
+            <input id="nhCommentInp" class="inp" style="margin:0;flex:1;" placeholder="Write a comment...">
+            <button class="btn-red" onclick="postComment('${targetId}')">Post</button>
+        </div>
+        <div id="nhCommentsList" style="display:flex;flex-direction:column;gap:8px;max-height:200px;overflow-y:auto;"></div>
+    </div>`;
+};
+window.loadComments = async function(targetId) {
+    const box = document.getElementById("nhCommentsList");
+    if (!box) return;
+    const r = await fetch(DB_URL + "/comments/" + targetId + ".json");
+    const d = await r.json();
+    const list = d ? Object.keys(d).map(k => ({ id: k, ...d[k] })).reverse() : [];
+    box.innerHTML = list.length ? list.map(c => `<div style="background:#0c0e14;padding:8px 12px;border-radius:10px;display:flex;justify-content:space-between;">
+        <div><strong style="color:#fbbf24;font-size:12px;">${c.user}</strong><div style="font-size:13px;color:#e5e7eb;">${c.text}</div></div>
+        ${isSuperAdmin() ? `<button onclick="deleteComment('${targetId}','${c.id}')" style="background:#7f1d1d;color:#fff;border:none;border-radius:5px;padding:2px 6px;font-size:10px;cursor:pointer;">🗑</button>` : ""}
+    </div>`).join("") : `<p style="color:#9ca3af;font-size:12px;">No comments yet.</p>`;
+};
+window.postComment = async function(targetId) {
+    const inp = document.getElementById("nhCommentInp");
+    const txt = (inp?.value || "").trim();
+    if (!txt) return;
+    inp.value = "";
+    await fetch(DB_URL + "/comments/" + targetId + ".json", { method: "POST", body: JSON.stringify({ user: currentUser?.username || "Guest", text: txt }) });
+    loadComments(targetId);
+};
+window.deleteComment = async function(targetId, cId) {
+    await fetch(DB_URL + "/comments/" + targetId + "/" + cId + ".json", { method: "DELETE" });
+    loadComments(targetId);
+};
 if (currentUser) {
     enterSite();
 }
