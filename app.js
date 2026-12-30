@@ -1332,18 +1332,12 @@ window.openAddModal = function(kind) {
             <input id="mAudioLink" class="inp" placeholder="Audio Link (Optional)">
             <div style="display:flex;gap:8px;"><button class="btn-red" style="flex:1;" onclick="saveMedia()">Save Song</button><button class="btn-dark" onclick="openAdminDashboard()">Back</button></div>`;
     } else {
-             body.innerHTML = `<h3 style="margin-bottom:12px;">+ Add Entertainment News</h3>
+        body.innerHTML = `<h3 style="margin-bottom:12px;">+ Add Entertainment News</h3>
             <input id="nTitle" class="inp" placeholder="Article Headline">
-            <select id="nCategory" class="inp">
-                <option value="LOCAL">🔥 Local Showbiz (Rwanda)</option>
-                <option value="INTERNATIONAL">🌍 International Showbiz</option>
-                <option value="CINEMA">🎬 Cinema & Movies</option>
-                <option value="PARTY">🎉 Parties & Events</option>
-                <option value="MUSIC">🎵 Music & Artists</option>
-            </select>
             <input id="nImage" class="inp" placeholder="Article Image URL">
             <textarea id="nBody" class="inp" rows="5" placeholder="Write full story here..."></textarea>
             <div style="display:flex;gap:8px;"><button class="btn-red" style="flex:1;" onclick="saveNews()">Publish News</button><button class="btn-dark" onclick="openAdminDashboard()">Back</button></div>`;
+    }
     modal.style.display = "flex";
 };
 
