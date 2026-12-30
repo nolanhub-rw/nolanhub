@@ -11,6 +11,8 @@ let currentUser = JSON.parse(localStorage.getItem("nhCurrentUser") || "null");
 let isRegisterMode = false;
 let activeInterpreter = "ALL";
 let activeMovieTab = "ALL";
+let activeMusicTab = "ALL";
+let activeNewsTab = "ALL";
 let adminTab = "dashboard";
 
 function isSuperAdmin() {
