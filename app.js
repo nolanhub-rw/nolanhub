@@ -717,7 +717,7 @@ function renderInterpreters(movies) {
 
             ${list.map((it, idx) => {
                 const isAct = activeInterpreter === it.name;
-                const fallbackAvatar = "https://unsplash.com";
+             const fallbackAvatar = "https://unsplash.com";
                 return `<div class="nh-icard ${isAct ? 'active' : ''}" onclick="selectInterpreter('${it.name.replace(/'/g, "\\'")}')">
                     <img class="nh-icard-img" src="${it.photo || fallbackAvatar}" alt="${it.name}">
                     <div class="nh-icard-ov"></div>
