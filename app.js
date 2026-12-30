@@ -397,7 +397,6 @@ window.renderAll = function() {
     renderMusic(songs);
     renderNews(allNews);
 };
-
 let heroSlideIdx = 0;
 let heroSlidesList = [];
 let heroAutoTimer = null;
@@ -410,7 +409,7 @@ function renderHero(items) {
     if (!heroSlidesList.length) {
         sec.innerHTML = `<div style="padding:44px 24px;border-radius:18px;background:linear-gradient(135deg,#1b0b10,#12141c);border:1px solid rgba(255,255,255,0.1);text-align:center;">
             <h1 style="font-size:28px;font-weight:900;margin-bottom:8px;">Welcome to NolanHub 🎬🎵</h1>
-            <p style="color:#9ca3af;font-size:14px;">Translated movies, series, music & entertainment news in Full HD!</p>
+            <p style="color:#9ca3af;font-size:14px;">Translated movies, series, music & entertainment news in 4K & Full HD!</p>
         </div>`;
         return;
     }
@@ -418,43 +417,147 @@ function renderHero(items) {
     if (heroSlideIdx >= heroSlidesList.length) heroSlideIdx = 0;
     const item = heroSlidesList[heroSlideIdx];
     const partsCount = Array.isArray(item.parts) ? item.parts.length : 1;
+    const heroImg = item.bannerImage || item.image;
+    const next1 = heroSlidesList.length > 1 ? heroSlidesList[(heroSlideIdx + 1) % heroSlidesList.length] : null;
+    const next2 = heroSlidesList.length > 2 ? heroSlidesList[(heroSlideIdx + 2) % heroSlidesList.length] : null;
 
     sec.innerHTML = `
-        <div style="position:relative;border-radius:18px;overflow:hidden;min-height:clamp(330px, 48vw, 450px);background:#12141c url('${item.image}') center 20%/cover no-repeat;display:flex;align-items:flex-end;border:1px solid rgba(255,255,255,0.14);box-shadow:0 20px 50px rgba(0,0,0,0.85);transition:background-image 0.45s ease;">
-            <div style="position:absolute;inset:0;background:linear-gradient(0deg, #08090c 6%, rgba(8,9,12,0.75) 45%, rgba(8,9,12,0.15) 100%);"></div>
-            <div style="position:absolute;inset:0;background:linear-gradient(90deg, rgba(8,9,12,0.88) 0%, rgba(8,9,12,0.2) 60%, transparent 100%);"></div>
+        <style>
+            .nh-bhb {
+                position: relative;
+                border-radius: 20px;
+                overflow: hidden;
+                min-height: 440px;
+                background: #0a0c12;
+                border: 1px solid rgba(255,255,255,0.12);
+                box-shadow: 0 24px 60px rgba(0,0,0,0.9);
+                display: flex;
+                align-items: center;
+            }
+            .nh-bhb-art {
+                position: absolute;
+                top: 0; right: 0; bottom: 0;
+                width: 68%;
+                background: #0a0c12 center 18%/cover no-repeat;
+                transition: background-image 0.5s ease;
+            }
+            .nh-bhb-art::after {
+                content: "";
+                position: absolute;
+                inset: 0;
+                background:
+                    linear-gradient(90deg, #0a0c12 0%, rgba(10,12,18,0.88) 22%, rgba(10,12,18,0.15) 55%, rgba(10,12,18,0.25) 100%),
+                    linear-gradient(0deg, #0a0c12 0%, transparent 28%);
+            }
+            .nh-bhb-content {
+                position: relative;
+                z-index: 3;
+                width: 56%;
+                padding: 36px 24px 36px 54px;
+            }
+            .nh-bhb-arrow {
+                position: absolute;
+                top: 50%;
+                transform: translateY(-50%);
+                z-index: 5;
+                width: 38px;
+                height: 38px;
+                border-radius: 50%;
+                background: rgba(15,18,28,0.75);
+                color: #fff;
+                border: 1px solid rgba(255,255,255,0.22);
+                font-size: 19px;
+                cursor: pointer;
+                backdrop-filter: blur(6px);
+            }
+            .nh-bhb-arrow:hover { background: #e50914; border-color: #e50914; }
+            .nh-bhb-next {
+                position: absolute;
+                bottom: 18px;
+                right: 22px;
+                z-index: 4;
+                display: flex;
+                gap: 10px;
+            }
+            .nh-bhb-ncard {
+                width: 135px;
+                height: 76px;
+                border-radius: 10px;
+                overflow: hidden;
+                position: relative;
+                border: 1px solid rgba(255,255,255,0.22);
+                cursor: pointer;
+                background: #12141c center/cover no-repeat;
+                transition: transform 0.2s, border-color 0.2s;
+            }
+            .nh-bhb-ncard:hover { transform: translateY(-3px); border-color: #e50914; }
+            .nh-bhb-ncard span {
+                position: absolute;
+                inset: 0;
+                background: linear-gradient(0deg, rgba(0,0,0,0.92) 15%, transparent 80%);
+                display: flex;
+                align-items: flex-end;
+                padding: 6px 8px;
+                font-size: 10.5px;
+                font-weight: 800;
+                color: #fff;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            @media (max-width: 860px) {
+                .nh-bhb { flex-direction: column; min-height: auto; }
+                .nh-bhb-art { position: relative; width: 100%; aspect-ratio: 16/9; }
+                .nh-bhb-art::after { background: linear-gradient(0deg, #0a0c12 4%, rgba(10,12,18,0.2) 55%, transparent 100%); }
+                .nh-bhb-content { width: 100%; padding: 14px 18px 22px; margin-top: -28px; }
+                .nh-bhb-next { display: none; }
+                .nh-bhb-arrow { top: 28%; width: 32px; height: 32px; font-size: 16px; }
+            }
+        </style>
+
+        <div class="nh-bhb">
+            <div class="nh-bhb-art" style="background-image:url('${heroImg}');"></div>
 
             ${heroSlidesList.length > 1 ? `
-                <button onclick="prevHeroSlide()" aria-label="Previous" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);z-index:4;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,0.6);color:#fff;border:1px solid rgba(255,255,255,0.2);font-size:18px;cursor:pointer;">‹</button>
-                <button onclick="nextHeroSlide()" aria-label="Next" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);z-index:4;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,0.6);color:#fff;border:1px solid rgba(255,255,255,0.2);font-size:18px;cursor:pointer;">›</button>
+                <button class="nh-bhb-arrow" style="left:12px;" onclick="prevHeroSlide()">‹</button>
+                <button class="nh-bhb-arrow" style="right:12px;" onclick="nextHeroSlide()">›</button>
             ` : ""}
 
-            <div style="position:relative;z-index:3;padding:clamp(18px, 4vw, 34px);max-width:680px;width:100%;">
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <div class="nh-bhb-content">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
                     <span style="background:#e50914;color:#fff;font-size:11px;font-weight:900;padding:4px 10px;border-radius:6px;">🔥 #${heroSlideIdx + 1} TRENDING</span>
-                    ${item.genre ? `<span style="background:rgba(255,255,255,0.14);color:#fff;font-size:11px;font-weight:800;padding:4px 10px;border-radius:6px;">${item.genre}</span>` : ""}
-                    <span style="background:rgba(245,158,11,0.2);color:#fbbf24;border:1px solid rgba(245,158,11,0.4);font-size:11px;font-weight:800;padding:3px 9px;border-radius:6px;">HD 1080P</span>
+                    ${item.genre ? `<span style="background:rgba(255,255,255,0.12);color:#e5e7eb;font-size:11px;font-weight:800;padding:4px 10px;border-radius:6px;">${item.genre}</span>` : ""}
+                    <span style="background:rgba(245,158,11,0.16);color:#fbbf24;border:1px solid rgba(245,158,11,0.4);font-size:11px;font-weight:800;padding:3px 9px;border-radius:6px;">4K • HD 1080P</span>
                 </div>
 
-                <h1 style="font-size:clamp(22px, 4vw, 38px);font-weight:900;color:#fff;line-height:1.15;margin-bottom:8px;text-shadow:0 4px 16px rgba(0,0,0,0.9);">${item.title}</h1>
+                <h1 style="font-size:clamp(24px, 3.6vw, 42px);font-weight:900;color:#fff;line-height:1.1;margin-bottom:10px;letter-spacing:-0.5px;">${item.title}</h1>
 
-                <div style="font-size:13px;color:#d1d5db;margin-bottom:16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <div style="font-size:13px;color:#d1d5db;margin-bottom:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                     <span>🎙️ <strong style="color:#fff;">${item.creator || "Translated"}</strong></span>
                     <span>•</span>
-                    <span>${item.type === "series" ? `📺 ${partsCount} Episodes` : (partsCount > 1 ? `🎬 ${partsCount} Parts` : "🎬 Full Movie")}</span>
+                    <span>${item.type === "series" ? `📺 ${partsCount} Episode(s)` : (partsCount > 1 ? `🎬 ${partsCount} Parts` : "🎬 Full Movie")}</span>
                     <span>•</span>
                     <span>👁 ${item.views || 0} views</span>
                 </div>
 
+                <p style="font-size:13.5px;color:#cbd5e1;line-height:1.55;margin-bottom:18px;max-width:500px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">
+                    ${item.description || "Watch in crystal clear 4K & Full HD translated quality, exclusively on NolanHub."}
+                </p>
+
                 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                    <button class="btn-red" style="padding:11px 24px;font-size:14px;border-radius:10px;box-shadow:0 6px 20px rgba(229,9,20,0.45);" onclick="openMediaDetails('${item.id}', 0)">▶ Watch Now</button>
-                    <button class="btn-dark" style="padding:11px 18px;font-size:14px;border-radius:10px;" onclick="toggleFavorite('${item.id}')">❤️ My List</button>
+                    <button class="btn-red" style="padding:12px 24px;font-size:14px;border-radius:10px;box-shadow:0 8px 22px rgba(229,9,20,0.5);" onclick="openMediaDetails('${item.id}', 0)">▶ Watch Now</button>
+                    <button class="btn-dark" style="padding:12px 18px;font-size:14px;border-radius:10px;" onclick="toggleFavorite('${item.id}')">+ My List</button>
                 </div>
             </div>
 
-            ${heroSlidesList.length > 1 ? `
-                <div style="position:absolute;bottom:16px;right:20px;z-index:4;display:flex;gap:6px;">
-                    ${heroSlidesList.map((_, i) => `<span onclick="heroSlideIdx=${i};renderHero(heroSlidesList)" style="height:8px;width:${i === heroSlideIdx ? '24px' : '8px'};border-radius:6px;background:${i === heroSlideIdx ? '#e50914' : 'rgba(255,255,255,0.4)'};cursor:pointer;transition:0.25s;"></span>`).join("")}
+            ${next1 ? `
+                <div class="nh-bhb-next">
+                    <div class="nh-bhb-ncard" style="background-image:url('${next1.bannerImage || next1.image}');" onclick="nextHeroSlide()">
+                        <span>NEXT: ${next1.title}</span>
+                    </div>
+                    ${next2 ? `<div class="nh-bhb-ncard" style="background-image:url('${next2.bannerImage || next2.image}');" onclick="heroSlideIdx=(heroSlideIdx+2)%heroSlidesList.length;renderHero(heroSlidesList)">
+                        <span>NEXT: ${next2.title}</span>
+                    </div>` : ""}
                 </div>
             ` : ""}
         </div>
@@ -466,10 +569,9 @@ function renderHero(items) {
                 heroSlideIdx = (heroSlideIdx + 1) % heroSlidesList.length;
                 renderHero(heroSlidesList);
             }
-        }, 5500);
+        }, 6000);
     }
 }
-
 window.nextHeroSlide = function() {
     if (!heroSlidesList.length) return;
     heroSlideIdx = (heroSlideIdx + 1) % heroSlidesList.length;
