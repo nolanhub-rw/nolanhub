@@ -1739,6 +1739,59 @@ if (typeof origRenderAllNotif === "function") {
         checkNewUpdatesBell();
     };
 }
+/* === SMART DEEP-LINK SHARE (+15 FAN POINTS) & AUTO-OPEN === */
+window.shareNolanItem = async function(kind, id, title) {
+    const baseUrl = "https://github.io";
+    const deepUrl = baseUrl + "?" + kind + "=" + encodeURIComponent(id);
+    const msg = encodeURIComponent("🔥 " + (title || "Check this out") + " on NolanHub:\n" + deepUrl);
+
+    if (currentUser && !isSuperAdmin()) {
+        try {
+            const res = await fetch(DB_URL + "/users/" + currentUser.id + "/secondsSpent.json");
+            const curSec = (await res.json()) || 0;
+            await fetch(DB_URL + "/users/" + currentUser.id + ".json", {
+                method: "PATCH",
+                body: JSON.stringify({ secondsSpent: curSec + 900 })
+            });
+        } catch (e) {}
+    }
+
+    window.open("https://wa.me" + msg, "_blank");
+};
+
+// Auto-add Share button to Watch Modal & Handle incoming Deep Links
+const origWatchShare = window.openMediaDetails;
+if (typeof origWatchShare === "function") {
+    window.openMediaDetails = function(id, partIndex, selectedSeason) {
+        origWatchShare(id, partIndex, selectedSeason);
+        const item = allMedia.find(m => m.id === id);
+        const body = document.getElementById("mainModalBody");
+        if (item && body) {
+            const favBtn = body.querySelector("button[onclick^='toggleFavorite']");
+            if (favBtn && favBtn.parentElement && !body.querySelector(".nh-share-deep-btn")) {
+                const sBtn = document.createElement("button");
+                sBtn.className = "btn-dark nh-share-deep-btn";
+                sBtn.style.cssText = "padding:7px 14px;font-size:12.5px;border-color:#25D366;color:#25D366;";
+                sBtn.innerText = "📲 Share (+15 pts)";
+                sBtn.onclick = function() { shareNolanItem("watch", item.id, item.title); };
+                favBtn.parentElement.appendChild(sBtn);
+            }
+        }
+    };
+}
+
+// Auto-open shared movie, song, or news when visitor clicks a shared link
+window.addEventListener("load", function() {
+    setTimeout(function() {
+        const params = new URLSearchParams(window.location.search);
+        const watchId = params.get("watch");
+        const songId = params.get("song");
+        const newsId = params.get("news");
+        if (watchId && typeof openMediaDetails === "function") openMediaDetails(watchId, 0);
+        else if (songId && typeof playSong === "function") playSong(songId, "audio");
+        else if (newsId && typeof openNewsReader === "function") openNewsReader(newsId);
+    }, 1500);
+});
 if (currentUser) {
     enterSite();
 }
