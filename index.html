@@ -126,6 +126,7 @@
         <div class="header-actions">
             <input type="text" id="searchInput" class="search-box" placeholder="Search..." oninput="renderAll()">
             <button id="adminDashBtn" class="btn-red" style="display:none;" onclick="openAdminDashboard()">📊 Dashboard</button>
+            <button id="nhNotifBtn" onclick="openNotificationsBell()" class="btn-dark" style="position:relative;padding:7px 11px;" title="Notifications">🔔<span id="nhNotifBadge" style="display:none;position:absolute;top:-4px;right:-4px;background:#e50914;color:#fff;font-size:9.5px;font-weight:900;padding:1px 5px;border-radius:10px;">1</span></button>
            <button id="pwaInstallBtn" onclick="installNolanApp()" class="btn-dark" style="border-color:#fbbf24;color:#fbbf24;">📲 Install App</button>
             <button id="userProfileBtn" class="btn-dark" onclick="logoutUser()">👤 User</button>
         </div>
