@@ -2275,6 +2275,75 @@ if (typeof prevSongRate === "function") {
         };
     }
 })();
+/* === DMCA COPYRIGHT DISCLAIMER + ADMIN ONE-CLICK BACKUP === */
+(function initDmcaAndBackup() {
+    window.openDmcaModal = function() {
+        const modal = document.getElementById("mainModal");
+        const body = document.getElementById("mainModalBody");
+        if (!modal || !body) return;
+        body.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <h3 style="font-size:18px;font-weight:900;color:#fbbf24;">⚖️ DMCA &amp; Copyright Policy</h3>
+                <button class="btn-red" onclick="closeMainModal()">✕ Close</button>
+            </div>
+            <div style="font-size:13.5px;line-height:1.7;color:#d1d5db;">
+                <p style="margin-bottom:10px;"><strong style="color:#fff;">NolanHub Entertainment</strong> operates strictly as an online index and directory of publicly available third-party media embeds and links.</p>
+                <p style="margin-bottom:10px;">• <strong style="color:#fff;">No Hosting:</strong> NolanHub does not host, upload, or store any video or audio files on its own servers or repository.</p>
+                <p style="margin-bottom:10px;">• <strong style="color:#fff;">Takedown Requests:</strong> If you are a copyright owner and believe any link on NolanHub infringes your rights, please contact us at <strong style="color:#38bdf8;">nolanhubentertainment@gmail.com</strong> with the exact URL, and we will remove the link within 24 hours.</p>
+            </div>
+        `;
+        modal.style.display = "flex";
+    };
+
+    window.downloadNolanBackup = function() {
+        if (!isSuperAdmin()) return;
+        const backupObj = {
+            exportedAt: new Date().toISOString(),
+            media: allMedia,
+            news: allNews,
+            users: allUsers,
+            interpreters: allInterpreters
+        };
+        const blob = new Blob([JSON.stringify(backupObj, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "NolanHub_Backup_" + new Date().toISOString().slice(0, 10) + ".json";
+        a.click();
+        URL.revokeObjectURL(url);
+    };
+
+    // Add DMCA link cleanly to Footer
+    window.addEventListener("load", function() {
+        const footer = document.querySelector("footer");
+        if (footer && !footer.querySelector(".nh-dmca-link")) {
+            const p = document.createElement("p");
+            p.className = "nh-dmca-link";
+            p.style.cssText = "margin-top:6px;font-size:12px;";
+            p.innerHTML = `<a href="javascript:void(0)" onclick="openDmcaModal()" style="color:#fbbf24;text-decoration:none;font-weight:700;">⚖️ DMCA &amp; Copyright Policy</a> • <span style="color:#9ca3af;">Contact: nolanhubentertainment@gmail.com</span>`;
+            footer.appendChild(p);
+        }
+    });
+
+    // Add Backup button inside Admin Dashboard
+    const prevAdminFn = window.openAdminDashboard;
+    if (typeof prevAdminFn === "function") {
+        window.openAdminDashboard = function(tab) {
+            prevAdminFn(tab);
+            const body = document.getElementById("mainModalBody");
+            const closeBtn = body ? body.querySelector("button[onclick='closeMainModal()']") : null;
+            if (closeBtn && closeBtn.parentElement && !body.querySelector(".nh-backup-btn")) {
+                const bBtn = document.createElement("button");
+                bBtn.type = "button";
+                bBtn.className = "btn-dark nh-backup-btn";
+                bBtn.style.cssText = "padding:6px 11px;font-size:11.5px;border-color:#25D366;color:#25D366;margin-right:8px;";
+                bBtn.innerText = "💾 Backup DB";
+                bBtn.onclick = downloadNolanBackup;
+                closeBtn.parentElement.insertBefore(bBtn, closeBtn);
+            }
+        };
+    }
+})();
 
 if (currentUser) {
     enterSite();
