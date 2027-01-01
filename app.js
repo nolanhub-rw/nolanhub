@@ -558,7 +558,7 @@ function renderHero(items) {
                 </div>
 
                 <p style="font-size:13.5px;color:#cbd5e1;line-height:1.55;margin-bottom:18px;max-width:500px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">
-                    ${item.description || "Watch in crystal clear 4K & Full HD translated quality, exclusively on NolanHub."}
+                    ${item.description || "Stream or download the latest Kinyarwanda-translated movies and series in HD."}
                 </p>
 
                 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
