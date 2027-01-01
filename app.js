@@ -1622,7 +1622,7 @@ window.installNolanApp = async function() {
         const baseUrl = window.location.origin + window.location.pathname;
         const deepUrl = baseUrl + "?" + kind + "=" + encodeURIComponent(id);
         const msg = encodeURIComponent("🔥 " + (title || "Check this out") + " on NolanHub:\n" + deepUrl);
-        const waLink = "https://whatsapp.com" + msg;
+        const waLink = "https://wa.me" + msg;
 
         window.open(waLink, "_blank", "noopener");
 
