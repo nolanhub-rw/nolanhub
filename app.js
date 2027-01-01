@@ -2219,6 +2219,62 @@ if (typeof prevSongRate === "function") {
         };
     }
 })();
+/* === COMING SOON & TRAILERS TAB (CLEAN INTEGRATION) === */
+(function initComingSoonTab() {
+    const prevRenderMoviesCS = window.renderMovies;
+    if (typeof prevRenderMoviesCS === "function") {
+        window.renderMovies = function(movies) {
+            // Filter if Coming Soon tab is active
+            let listToPass = movies;
+            if (activeMovieTab === "COMING_SOON") {
+                listToPass = movies.filter(m => (m.genre || "").toUpperCase().indexOf("COMING") !== -1);
+            }
+
+            prevRenderMoviesCS(activeMovieTab === "COMING_SOON" ? movies : listToPass);
+
+            const pills = document.getElementById("interpreterPills");
+            if (pills && !pills.querySelector("[data-tab='COMING_SOON']")) {
+                const csBtn = document.createElement("button");
+                csBtn.className = "pill " + (activeMovieTab === "COMING_SOON" ? "active" : "");
+                csBtn.setAttribute("data-tab", "COMING_SOON");
+                csBtn.innerText = "⏳ Coming Soon";
+                csBtn.onclick = function() {
+                    activeMovieTab = "COMING_SOON";
+                    renderAll();
+                };
+                pills.appendChild(csBtn);
+            }
+
+            if (activeMovieTab === "COMING_SOON") {
+                const grid = document.getElementById("moviesGrid");
+                if (grid) {
+                    if (!listToPass.length) {
+                        grid.innerHTML = `<p style="color:#9ca3af;font-size:14px;">No upcoming trailers posted yet. Add a movie with Genre "COMING SOON" in Admin Panel!</p>`;
+                    } else {
+                        grid.innerHTML = listToPass.map(m => `
+                            <div class="card">
+                                <div class="card-poster" onclick="openMediaDetails('${m.id}', 0)">
+                                    <span class="card-badge" style="background:#f59e0b;color:#000;">⏳ TRAILER</span>
+                                    <img src="${m.image}" loading="lazy">
+                                </div>
+                                <div class="card-body">
+                                    <div>
+                                        <div class="card-title">${m.title}</div>
+                                        <div class="card-meta">${m.creator || "Coming Soon"}</div>
+                                    </div>
+                                    <div class="card-btns">
+                                        <button class="btn-red" onclick="openMediaDetails('${m.id}', 0)">▶ Watch Trailer</button>
+                                        <button class="btn-dark" onclick="toggleFavorite('${m.id}')">❤️</button>
+                                    </div>
+                                </div>
+                            </div>
+                        `).join("");
+                    }
+                }
+            }
+        };
+    }
+})();
 
 if (currentUser) {
     enterSite();
