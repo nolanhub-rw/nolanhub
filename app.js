@@ -1871,6 +1871,124 @@ if (typeof prevSongRate === "function") {
         }
     };
 }
+/* === COMMENT BOX + ANTI-SPAM & SCAM LINK BLOCKER === */
+(function initSafeCommentsBox() {
+    const blockedWords = [
+        "fuck", "shit", "bitch", "asshole", "porn", "xxx", "sex", "nude",
+        "scam", "free money", "betting", "casino", "hack", "whatsapp.com", "t.me"
+    ];
+
+    function hasBlockedContent(text) {
+        const lower = text.toLowerCase();
+        // Block any external links or domains
+        const urlPattern = /(https?:\/\/|www\.|[a-z0-9-]+\.(com|net|org|xyz|io|rw|me|co|info|biz|tk|ml|ga|cf|gq)\b)/i;
+        if (urlPattern.test(lower)) {
+            return "Links and website URLs are blocked in comments to protect NolanHub members.";
+        }
+        // Block profanity & scam keywords
+        for (let i = 0; i < blockedWords.length; i++) {
+            if (lower.includes(blockedWords[i])) {
+                return "Your comment contains restricted words. Please keep discussions respectful.";
+            }
+        }
+        return null;
+    }
+
+    function buildCommentsHtml(targetId) {
+        return `
+            <div class="nh-comments-wrap" style="margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.1);">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+                    <span style="font-size:15px;font-weight:900;color:#fff;">💬 Audience Comments</span>
+                    <span style="font-size:11px;color:#25D366;font-weight:700;">🛡️ Anti-Spam Protected</span>
+                </div>
+                <div style="display:flex;gap:8px;margin-bottom:12px;">
+                    <input id="nhCommentInp" class="inp" style="margin:0;flex:1;" maxlength="280" placeholder="Write a comment as ${currentUser ? currentUser.username : 'Guest'} (No links)...">
+                    <button type="button" class="btn-red" onclick="postSafeComment('${targetId}')">Post</button>
+                </div>
+                <div id="nhCommentsList" style="display:flex;flex-direction:column;gap:8px;max-height:220px;overflow-y:auto;">
+                    <p style="color:#9ca3af;font-size:12px;">Loading comments...</p>
+                </div>
+            </div>
+        `;
+    }
+
+    window.loadSafeComments = async function(targetId) {
+        const box = document.getElementById("nhCommentsList");
+        if (!box) return;
+        try {
+            const r = await fetch(DB_URL + "/comments/" + targetId + ".json");
+            const d = await r.json();
+            const list = d ? Object.keys(d).map(k => ({ id: k, ...d[k] })).reverse() : [];
+            if (!list.length) {
+                box.innerHTML = `<p style="color:#9ca3af;font-size:12.5px;">No comments yet. Be the first to comment!</p>`;
+                return;
+            }
+            box.innerHTML = list.map(c => {
+                const safeUser = String(c.user || "Member").replace(/</g, "&lt;");
+                const safeText = String(c.text || "").replace(/</g, "&lt;");
+                const initial = safeUser.charAt(0).toUpperCase();
+                return `
+                    <div style="background:#0c0e14;border:1px solid rgba(255,255,255,0.07);padding:9px 12px;border-radius:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                        <div style="display:flex;gap:9px;min-width:0;">
+                            <div style="width:28px;height:28px;border-radius:50%;background:#e50914;color:#fff;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${initial}</div>
+                            <div style="min-width:0;">
+                                <div style="font-size:12px;font-weight:800;color:#fbbf24;">${safeUser} <span style="color:#6b7280;font-weight:400;font-size:10.5px;">• ${c.date || ""}</span></div>
+                                <div style="font-size:13px;color:#e5e7eb;margin-top:2px;word-wrap:break-word;">${safeText}</div>
+                            </div>
+                        </div>
+                        ${isSuperAdmin() ? `<button type="button" onclick="deleteSafeComment('${targetId}','${c.id}')" style="background:#7f1d1d;color:#fff;border:none;border-radius:5px;padding:3px 7px;font-size:10.5px;cursor:pointer;">🗑</button>` : ""}
+                    </div>
+                `;
+            }).join("");
+        } catch (e) {}
+    };
+
+    window.postSafeComment = async function(targetId) {
+        const inp = document.getElementById("nhCommentInp");
+        const txt = (inp && inp.value ? inp.value : "").trim();
+        if (!txt) return;
+
+        const blockReason = hasBlockedContent(txt);
+        if (blockReason) {
+            alert("🚫 Blocked: " + blockReason);
+            return;
+        }
+
+        inp.value = "";
+        await fetch(DB_URL + "/comments/" + targetId + ".json", {
+            method: "POST",
+            body: JSON.stringify({
+                user: currentUser ? currentUser.username : "Guest",
+                text: txt,
+                date: new Date().toLocaleDateString()
+            })
+        });
+        loadSafeComments(targetId);
+    };
+
+    window.deleteSafeComment = async function(targetId, cId) {
+        if (!confirm("Delete this comment?")) return;
+        await fetch(DB_URL + "/comments/" + targetId + "/" + cId + ".json", { method: "DELETE" });
+        loadSafeComments(targetId);
+    };
+
+    // Attach Comment Box to Movies, Series, Songs & News
+    ["openMediaDetails", "playSong", "openNewsReader"].forEach(function(fnName) {
+        const prevFn = window[fnName];
+        if (typeof prevFn === "function") {
+            window[fnName] = function(id, a2, a3) {
+                prevFn(id, a2, a3);
+                const body = document.getElementById("mainModalBody");
+                if (body && id) {
+                    body.querySelectorAll(".nh-comments-wrap").forEach(el => el.remove());
+                    body.insertAdjacentHTML("beforeend", buildCommentsHtml(id));
+                    loadSafeComments(id);
+                }
+            };
+        }
+    });
+})();
+
 if (currentUser) {
     enterSite();
 }
