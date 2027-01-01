@@ -1618,10 +1618,11 @@ window.installNolanApp = async function() {
 };
 /* === CLEAN MEDIA SESSION + WORKING DEEP-LINK SHARE (+15 PTS) === */
 (function initNolanProAddons() {
-    window.shareNolanItem = function(kind, id, title) {
+      window.shareNolanItem = function(kind, id, title) {
         const baseUrl = window.location.origin + window.location.pathname;
         const deepUrl = baseUrl + "?" + kind + "=" + encodeURIComponent(id);
-        const shareText = "🔥 " + (title || "Check this out") + " on NolanHub:\n" + deepUrl;
+        const msg = encodeURIComponent("🔥 " + (title || "Check this out") + " on NolanHub:\n" + deepUrl);
+        const waUrl = "https://whatsapp.com" + msg;
 
         if (currentUser && !isSuperAdmin()) {
             fetch(DB_URL + "/users/" + currentUser.id + "/secondsSpent.json")
@@ -1634,14 +1635,15 @@ window.installNolanApp = async function() {
                 }).catch(() => {});
         }
 
-        if (navigator.share) {
-            navigator.share({ title: title || "NolanHub", text: "🔥 " + (title || "") + " on NolanHub", url: deepUrl }).catch(() => {});
-            return;
-        }
-
-        const waUrl = "https://whatsapp.com" + encodeURIComponent(shareText);
-        window.location.assign(waUrl);
+        const a = document.createElement("a");
+        a.href = waUrl;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
     };
+
     // 1. Movies & Series Share Button
     const prevMediaFn = window.openMediaDetails;
     if (typeof prevMediaFn === "function") {
