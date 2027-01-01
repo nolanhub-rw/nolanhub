@@ -1218,6 +1218,15 @@ window.playSong = function(id, mode) {
                 <button class="btn-dark" style="flex:1;" onclick="toggleFavorite('${item.id}')">❤️ Save to Favorites</button>
             </div>
         `}
+             ${item.lyrics ? `
+         <div style="margin-top:16px;background:#0c0e14;border:1px solid rgba(251,191,36,0.28);border-radius:14px;padding:14px;">
+             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.08);">
+                 <span style="font-size:13px;font-weight:900;color:#fbbf24;">🎤 Official Lyrics • ${item.title}</span>
+                 <button class="btn-dark" style="padding:4px 10px;font-size:11px;" onclick="navigator.clipboard.writeText(this.parentElement.nextElementSibling.innerText);alert('Lyrics copied!')">📋 Copy</button>
+             </div>
+             <div style="font-size:13.5px;line-height:1.75;color:#e5e7eb;white-space:pre-line;max-height:220px;overflow-y:auto;">${item.lyrics}</div>
+         </div>
+     ` : ""}
     `;
     modal.style.display = "flex";
 };
