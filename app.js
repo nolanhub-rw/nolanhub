@@ -1616,13 +1616,17 @@ window.installNolanApp = async function() {
         alert("Install NolanHub App:\n• Android (Chrome): Tap 3 dots (⋮) -> 'Install app' or 'Add to Home screen'.\n• iPhone (Safari): Tap Share (↑) -> 'Add to Home Screen'.\n• PC (Chrome/Edge): Click the Install icon in the top address bar.");
     }
 };
-/* === CLEAN MEDIA SESSION + WORKING DEEP-LINK SHARE (+15 PTS) === */
-(function initNolanProAddons() {
-      window.shareNolanItem = function(kind, id, title) {
-        const baseUrl = window.location.origin + window.location.pathname;
+/* === CONTINUE WATCHING (NETFLIX STYLE) + SAFE SHARE === */
+(function initContinueWatchingAndShare() {
+    // 1. Safe Share (Copies link + Opens WhatsApp cleanly)
+    window.shareNolanItem = function(kind, id, title) {
+        const baseUrl = "https://github.io";
         const deepUrl = baseUrl + "?" + kind + "=" + encodeURIComponent(id);
-        const msg = encodeURIComponent("🔥 " + (title || "Check this out") + " on NolanHub:\n" + deepUrl);
-        const waUrl = "https://whatsapp.com" + msg;
+        const shareText = "🔥 " + (title || "Watch now") + " on NolanHub:\n" + deepUrl;
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(deepUrl).catch(() => {});
+        }
 
         if (currentUser && !isSuperAdmin()) {
             fetch(DB_URL + "/users/" + currentUser.id + "/secondsSpent.json")
@@ -1635,22 +1639,42 @@ window.installNolanApp = async function() {
                 }).catch(() => {});
         }
 
-        const a = document.createElement("a");
-        a.href = waUrl;
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
+        if (navigator.share) {
+            navigator.share({ title: title || "NolanHub", text: "🔥 " + (title || "") + " on NolanHub", url: deepUrl }).catch(() => {});
+        } else {
+            alert("Link copied! Paste it anywhere to share:\n" + deepUrl);
+        }
     };
 
-    // 1. Movies & Series Share Button
-    const prevMediaFn = window.openMediaDetails;
-    if (typeof prevMediaFn === "function") {
+    // 2. Save Continue Watching progress whenever user opens a Movie or Episode
+    const prevOpenMedia = window.openMediaDetails;
+    if (typeof prevOpenMedia === "function") {
         window.openMediaDetails = function(id, partIndex, selectedSeason) {
-            prevMediaFn(id, partIndex, selectedSeason);
+            prevOpenMedia(id, partIndex, selectedSeason);
             const item = allMedia.find(m => m.id === id);
             const body = document.getElementById("mainModalBody");
+
+            if (item) {
+                const allParts = (Array.isArray(item.parts) && item.parts.length)
+                    ? item.parts
+                    : [{ season: "Season 1", label: item.type === "series" ? "Episode 1" : "Part A" }];
+                const seasonName = selectedSeason || (allParts[0] && allParts[0].season) || "Season 1";
+                const visibleParts = item.type === "series" ? allParts.filter(p => (p.season || "Season 1") === seasonName) : allParts;
+                const activePart = visibleParts[Number(partIndex) || 0] || visibleParts[0];
+                const progressLabel = item.type === "series"
+                    ? (seasonName + " • " + (activePart ? activePart.label : "Episode 1"))
+                    : (activePart ? activePart.label : "Part A");
+
+                localStorage.setItem("nhContinueWatching", JSON.stringify({
+                    id: item.id,
+                    title: item.title,
+                    image: item.image,
+                    partIndex: Number(partIndex) || 0,
+                    season: seasonName,
+                    label: progressLabel
+                }));
+            }
+
             if (item && body) {
                 const favBtn = body.querySelector("button[onclick^='toggleFavorite']");
                 if (favBtn && favBtn.parentElement && !body.querySelector(".nh-share-deep-btn")) {
@@ -1666,62 +1690,70 @@ window.installNolanApp = async function() {
         };
     }
 
-    // 2. Songs Share Button + Lock Screen Metadata (Keeps Google Drive Audio Playing!)
+    // 3. Render Continue Watching Banner above Movies & Series
+    function renderContinueWatchingBar() {
+        const moviesSec = document.getElementById("moviesSec");
+        if (!moviesSec) return;
+        let bar = document.getElementById("nhContinueBar");
+        const saved = JSON.parse(localStorage.getItem("nhContinueWatching") || "null");
+
+        if (!saved || !saved.id) {
+            if (bar) bar.remove();
+            return;
+        }
+
+        if (!bar) {
+            bar = document.createElement("div");
+            bar.id = "nhContinueBar";
+            moviesSec.parentNode.insertBefore(bar, moviesSec);
+        }
+
+        bar.innerHTML = `
+            <div style="max-width:1300px;margin:0 auto 18px;padding:0 16px;">
+                <div style="background:linear-gradient(135deg,#1d0d14 0%,#121520 100%);border:1px solid rgba(229,9,20,0.45);border-radius:16px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;box-shadow:0 10px 26px rgba(0,0,0,0.6);">
+                    <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+                        <img src="${saved.image}" style="width:52px;height:52px;border-radius:10px;object-fit:cover;border:1px solid rgba(255,255,255,0.2);flex-shrink:0;">
+                        <div style="min-width:0;">
+                            <div style="font-size:11px;font-weight:900;color:#fbbf24;letter-spacing:0.5px;">⏱ CONTINUE WATCHING</div>
+                            <div style="font-size:15px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${saved.title}</div>
+                            <div style="font-size:12px;color:#cbd5e1;">Resume at: <strong style="color:#ff5c66;">${saved.label}</strong></div>
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:8px;flex-shrink:0;">
+                        <button class="btn-red" style="padding:8px 16px;font-size:13px;" onclick="openMediaDetails('${saved.id}', ${saved.partIndex}, '${(saved.season || "Season 1").replace(/'/g, "\\'")}')">▶ Resume</button>
+                        <button class="btn-dark" style="padding:8px 11px;font-size:12px;" onclick="localStorage.removeItem('nhContinueWatching');document.getElementById('nhContinueBar').remove();" title="Dismiss">✕</button>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    const prevRenderAllCW = window.renderAll;
+    if (typeof prevRenderAllCW === "function") {
+        window.renderAll = function() {
+            prevRenderAllCW();
+            renderContinueWatchingBar();
+        };
+    }
+
+    // 4. Lock Screen Metadata for Songs
     const prevSongFn = window.playSong;
     if (typeof prevSongFn === "function") {
         window.playSong = function(id, mode) {
             prevSongFn(id, mode);
-            const songs = allMedia.filter(m => m.type === "music");
-            const curIdx = songs.findIndex(m => m.id === id);
-            const item = songs[curIdx] || allMedia.find(m => m.id === id);
-            const body = document.getElementById("mainModalBody");
-
-            if (item && body) {
-                const oldLinks = body.querySelectorAll("a[href*='wa.me'], a[href*='whatsapp.com']");
-                oldLinks.forEach(a => {
-                    const newBtn = document.createElement("button");
-                    newBtn.type = "button";
-                    newBtn.className = "btn-dark";
-                    newBtn.style.cssText = "padding:8px 12px;font-size:12px;border-color:#25D366;color:#25D366;cursor:pointer;";
-                    newBtn.innerText = "📲 Share (+15 pts)";
-                    newBtn.onclick = function() { shareNolanItem("song", item.id, item.title + " - " + (item.creator || "")); };
-                    a.parentNode.replaceChild(newBtn, a);
+            const item = allMedia.find(m => m.id === id);
+            if (item && "mediaSession" in navigator) {
+                navigator.mediaSession.metadata = new MediaMetadata({
+                    title: item.title || "NolanHub Track",
+                    artist: item.creator || "Rwandan Artist",
+                    album: "NolanHub Music",
+                    artwork: item.image ? [{ src: item.image, sizes: "512x512", type: "image/jpeg" }] : []
                 });
-
-                if ("mediaSession" in navigator) {
-                    navigator.mediaSession.metadata = new MediaMetadata({
-                        title: item.title || "NolanHub Track",
-                        artist: item.creator || "Rwandan Artist",
-                        album: "NolanHub Music",
-                        artwork: item.image ? [{ src: item.image, sizes: "512x512", type: "image/jpeg" }] : []
-                    });
-                }
             }
         };
     }
 
-    // 3. Entertainment News Share Button
-    const prevNewsFn = window.openNewsReader;
-    if (typeof prevNewsFn === "function") {
-        window.openNewsReader = function(id) {
-            prevNewsFn(id);
-            const n = allNews.find(x => x.id === id);
-            const body = document.getElementById("mainModalBody");
-            if (n && body) {
-                const oldNewsLink = body.querySelector("a[href*='wa.me'], a[href*='whatsapp.com']");
-                if (oldNewsLink) {
-                    const newBtn = document.createElement("button");
-                    newBtn.type = "button";
-                    newBtn.style.cssText = "flex:1;background:#25D366;color:#000;border:none;text-align:center;padding:11px;border-radius:10px;font-size:13.5px;font-weight:800;cursor:pointer;";
-                    newBtn.innerText = "📲 Share on WhatsApp (+15 pts)";
-                    newBtn.onclick = function() { shareNolanItem("news", n.id, n.title); };
-                    oldNewsLink.parentNode.replaceChild(newBtn, oldNewsLink);
-                }
-            }
-        };
-    }
-
-    // 4. Auto-open Shared Links
+    // 5. Auto-open Shared Links
     window.addEventListener("load", function() {
         setTimeout(function() {
             const params = new URLSearchParams(window.location.search);
