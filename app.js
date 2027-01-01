@@ -1355,14 +1355,15 @@ window.saveMedia = async function() {
     const description = (document.getElementById("mDesc")?.value || "").trim();
     const genre = (document.getElementById("mGenre")?.value || "").trim().toUpperCase();
 
-    if (type === "music") {
-        const link = document.getElementById("mLink").value.trim();
-        const audioLink = document.getElementById("mAudioLink").value.trim();
-        if (!title || !link) return alert("Title and Link are required!");
-        await fetch(DB_URL + "/media.json", {
-            method: "POST",
-            body: JSON.stringify({ type, title, creator, genre, image, link, audioLink, views: 0 })
-        });
+   if (type === "music") {
+     const link = document.getElementById("mLink").value.trim();
+     const audioLink = document.getElementById("mAudioLink").value.trim();
+     const lyrics = (document.getElementById("mLyrics")?.value || "").trim();
+     if (!title || !link) return alert("Title and Link are required!");
+     await fetch(DB_URL + "/media.json", {
+         method: "POST",
+         body: JSON.stringify({ type, title, creator, genre, image, link, audioLink, lyrics, views: 0 })
+     });
         openAdminDashboard("music");
         return;
     }
