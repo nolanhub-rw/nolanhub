@@ -1565,6 +1565,46 @@ window.resetMonthlyLeaderboard = async function() {
     loadData();
     alert("Monthly Leaderboard has been reset for the new month!");
 };
+/* === PWA INSTALL PROMPT (ALWAYS VISIBLE UNTIL INSTALLED) === */
+let deferredInstallPrompt = null;
+
+if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(function() {});
+}
+
+(function checkPwaInstalled() {
+    const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    if (isStandalone || localStorage.getItem("nhPwaInstalled") === "1") {
+        const btn = document.getElementById("pwaInstallBtn");
+        if (btn) btn.style.display = "none";
+    }
+})();
+
+window.addEventListener("beforeinstallprompt", function(e) {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+});
+
+window.addEventListener("appinstalled", function() {
+    localStorage.setItem("nhPwaInstalled", "1");
+    const btn = document.getElementById("pwaInstallBtn");
+    if (btn) btn.style.display = "none";
+});
+
+window.installNolanApp = async function() {
+    if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === "accepted") {
+            localStorage.setItem("nhPwaInstalled", "1");
+            const btn = document.getElementById("pwaInstallBtn");
+            if (btn) btn.style.display = "none";
+        }
+        deferredInstallPrompt = null;
+    } else {
+        alert("Install NolanHub App:\n• Android (Chrome): Tap 3 dots (⋮) -> 'Install app' or 'Add to Home screen'.\n• iPhone (Safari): Tap Share (↑) -> 'Add to Home Screen'.\n• PC (Chrome/Edge): Click the Install icon in the top address bar.");
+    }
+};
 if (currentUser) {
     enterSite();
 }
