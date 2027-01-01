@@ -1487,17 +1487,32 @@ function renderLeaderboard() {
 
     const top3 = ranked.slice(0, 3);
     const rest = ranked.slice(3, 10);
+        const makeMedalSvg = (c1, c2, rankNum) => `
+        <svg width="46" height="46" viewBox="0 0 64 64" fill="none" style="filter:drop-shadow(0 6px 12px rgba(0,0,0,0.65));margin:0 auto 6px;display:block;">
+            <defs>
+                <linearGradient id="nhMed${rankNum}" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="${c1}"/>
+                    <stop offset="100%" stop-color="${c2}"/>
+                </linearGradient>
+            </defs>
+            <path d="M20 6L28 24H36L44 6H35L32 14L29 6H20Z" fill="#e50914"/>
+            <circle cx="32" cy="40" r="19" fill="url(#nhMed${rankNum})" stroke="#ffffff" stroke-opacity="0.45" stroke-width="2"/>
+            <circle cx="32" cy="40" r="14" fill="none" stroke="#000000" stroke-opacity="0.25" stroke-width="1.5"/>
+            <text x="32" y="46" text-anchor="middle" fill="#090b10" font-family="Arial,sans-serif" font-weight="900" font-size="16">${rankNum}</text>
+        </svg>
+    `;
+
     const medals = [
-        { icon: "🥇", bg: "linear-gradient(145deg,#3b2806,#16131c)", border: "#fbbf24", color: "#fbbf24", label: "#1 GOLD FAN" },
-        { icon: "🥈", bg: "linear-gradient(145deg,#262b38,#12141c)", border: "#cbd5e1", color: "#e2e8f0", label: "#2 SILVER FAN" },
-        { icon: "🥉", bg: "linear-gradient(145deg,#331c10,#141219)", border: "#d97706", color: "#f59e0b", label: "#3 BRONZE FAN" }
+        { svg: makeMedalSvg("#fde047", "#ca8a04", 1), bg: "linear-gradient(155deg, rgba(250,204,21,0.18) 0%, #11131d 70%)", border: "#fbbf24", color: "#fde047", label: "#1 GOLD VIP" },
+        { svg: makeMedalSvg("#f8fafc", "#94a3b8", 2), bg: "linear-gradient(155deg, rgba(203,213,225,0.15) 0%, #11131d 70%)", border: "#cbd5e1", color: "#f1f5f9", label: "#2 SILVER VIP" },
+        { svg: makeMedalSvg("#fdba74", "#b45309", 3), bg: "linear-gradient(155deg, rgba(245,158,11,0.15) 0%, #11131d 70%)", border: "#d97706", color: "#fb923c", label: "#3 BRONZE VIP" }
     ];
 
     sec.innerHTML = `
         <style>
-            .nh-lb-box { background: linear-gradient(160deg, #15101f 0%, #0d1018 100%); border: 1px solid rgba(251,191,36,0.28); border-radius: 20px; padding: 22px; box-shadow: 0 18px 45px rgba(0,0,0,0.75); }
-            .nh-lb-top3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }
-            .nh-lb-pcard { border-radius: 14px; padding: 14px; text-align: center; position: relative; }
+            .nh-lb-box { background: linear-gradient(160deg, #161122 0%, #0b0e16 100%); border: 1px solid rgba(251,191,36,0.28); border-radius: 20px; padding: 22px; box-shadow: 0 18px 45px rgba(0,0,0,0.75); }
+            .nh-lb-top3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 14px; }
+            .nh-lb-pcard { border-radius: 16px; padding: 16px 12px; text-align: center; position: relative; box-shadow: 0 10px 25px rgba(0,0,0,0.45); }
             .nh-lb-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
             @media (max-width: 768px) {
                 .nh-lb-box { padding: 15px; }
@@ -1508,21 +1523,20 @@ function renderLeaderboard() {
         <div class="nh-lb-box">
             <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.08);">
                 <div>
-                    <h2 style="font-size:clamp(18px,2.5vw,23px);font-weight:900;color:#fff;margin-bottom:3px;">🏆 Top 10 Fans Leaderboard</h2>
-                    <p style="font-size:12.5px;color:#cbd5e1;">Celebrating our most active members for <strong style="color:#fbbf24;">${monthName}</strong></p>
+                    <h2 style="font-size:clamp(18px,2.5vw,23px);font-weight:900;color:#fff;margin-bottom:3px;">👑 Top 10 Fans Leaderboard</h2>
+                    <p style="font-size:12.5px;color:#cbd5e1;">Most active members for <strong style="color:#fbbf24;">${monthName}</strong></p>
                 </div>
-                ${isSuperAdmin() ? `<button class="btn-dark" style="padding:6px 12px;font-size:11.5px;" onclick="resetMonthlyLeaderboard()">🔄 Reset Month</button>` : `<span style="background:rgba(251,191,36,0.14);color:#fbbf24;border:1px solid rgba(251,191,36,0.35);font-size:11px;font-weight:800;padding:4px 10px;border-radius:20px;">Monthly VIP Hall of Fame</span>`}
+                ${isSuperAdmin() ? `<button class="btn-dark" style="padding:6px 12px;font-size:11.5px;" onclick="resetMonthlyLeaderboard()">🔄 Reset Month</button>` : `<span style="background:rgba(251,191,36,0.14);color:#fbbf24;border:1px solid rgba(251,191,36,0.35);font-size:11px;font-weight:800;padding:4px 12px;border-radius:20px;">VIP Hall of Fame</span>`}
             </div>
 
             <div class="nh-lb-top3">
                 ${top3.map((u, i) => {
                     const m = medals[i];
-                    const initial = u.username.charAt(0).toUpperCase();
                     return `<div class="nh-lb-pcard" style="background:${m.bg};border:1.5px solid ${m.border};">
-                        <div style="font-size:10.5px;font-weight:900;color:${m.color};letter-spacing:0.6px;margin-bottom:8px;">${m.icon} ${m.label}</div>
-                        <div style="width:48px;height:48px;border-radius:50%;background:${m.border};color:#000;font-size:20px;font-weight:900;display:flex;align-items:center;justify-content:center;margin:0 auto 8px;">${initial}</div>
-                        <div style="font-size:16px;font-weight:900;color:#fff;margin-bottom:3px;">${u.username}</div>
-                        <div style="font-size:12px;color:#d1d5db;">🎬 ${u.watched} Watched • <strong style="color:${m.color};">${u.points} pts</strong></div>
+                        ${m.svg}
+                        <div style="font-size:10.5px;font-weight:900;color:${m.color};letter-spacing:0.8px;margin-bottom:4px;">${m.label}</div>
+                        <div style="font-size:17px;font-weight:900;color:#fff;margin-bottom:4px;">${u.username}</div>
+                        <div style="font-size:12px;color:#d1d5db;">${u.watched} Watched • <strong style="color:${m.color};">${u.points} pts</strong></div>
                     </div>`;
                 }).join("")}
             </div>
@@ -1539,7 +1553,6 @@ function renderLeaderboard() {
         </div>
     `;
 }
-
 window.resetMonthlyLeaderboard = async function() {
     if (!isSuperAdmin()) return;
     if (!confirm("Start a new month? This will reset monthly fan points to 0 for all users.")) return;
