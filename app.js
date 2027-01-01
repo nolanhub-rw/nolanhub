@@ -1642,16 +1642,6 @@ window.installNolanApp = async function() {
         const waUrl = "https://whatsapp.com" + encodeURIComponent(shareText);
         window.location.assign(waUrl);
     };
-
-        const a = document.createElement("a");
-        a.href = waUrl;
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-    };
-
     // 1. Movies & Series Share Button
     const prevMediaFn = window.openMediaDetails;
     if (typeof prevMediaFn === "function") {
