@@ -1675,6 +1675,70 @@ if (typeof origPlaySongFn === "function") {
         }
     };
 }
+/* === SMART LIVE NOTIFICATION BELL & BROWSER ALERTS === */
+function checkNewUpdatesBell() {
+    const badge = document.getElementById("nhNotifBadge");
+    if (!badge) return;
+    const latestMovie = allMedia[0];
+    const latestNews = allNews[0];
+    const latestId = (latestMovie ? latestMovie.id : "") + "_" + (latestNews ? latestNews.id : "");
+    const seenId = localStorage.getItem("nhLastSeenAlertId") || "";
+
+    if (latestId && latestId !== "_" && latestId !== seenId) {
+        badge.style.display = "inline-block";
+        badge.innerText = "NEW";
+        if ("Notification" in window && Notification.permission === "granted" && seenId !== "") {
+            const alertTitle = latestNews ? ("📰 " + latestNews.title) : ("🎬 New on NolanHub: " + latestMovie.title);
+            try { new Notification("NolanHub Alert", { body: alertTitle, icon: "logo.png" }); } catch (e) {}
+        }
+    }
+}
+
+window.openNotificationsBell = async function() {
+    if ("Notification" in window && Notification.permission === "default") {
+        try { await Notification.requestPermission(); } catch (e) {}
+    }
+
+    const latestMovie = allMedia[0];
+    const latestNews = allNews[0];
+    const latestId = (latestMovie ? latestMovie.id : "") + "_" + (latestNews ? latestNews.id : "");
+    localStorage.setItem("nhLastSeenAlertId", latestId);
+    const badge = document.getElementById("nhNotifBadge");
+    if (badge) badge.style.display = "none";
+
+    const recentItems = [
+        ...allMedia.slice(0, 3).map(m => ({ title: (m.type === "music" ? "🎵 " : "🎬 ") + m.title, sub: m.creator || "New Release", img: m.image, action: m.type === "music" ? `playSong('${m.id}','audio')` : `openMediaDetails('${m.id}',0)` })),
+        ...allNews.slice(0, 2).map(n => ({ title: "📰 " + n.title, sub: n.category || "Showbiz News", img: n.image, action: `openNewsReader('${n.id}')` }))
+    ];
+
+    const modal = document.getElementById("mainModal");
+    const body = document.getElementById("mainModalBody");
+    body.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <h3 style="font-size:18px;font-weight:900;">🔔 Latest on NolanHub</h3>
+            <button class="btn-red" onclick="closeMainModal()">✕ Close</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+            ${recentItems.map(it => `<div onclick="${it.action}" style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:#0c0e14;border:1px solid rgba(255,255,255,0.08);cursor:pointer;">
+                <img src="${it.img || 'logo.png'}" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0;">
+                <div style="min-width:0;flex:1;">
+                    <div style="font-size:13px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${it.title}</div>
+                    <div style="font-size:11px;color:#fbbf24;">${it.sub}</div>
+                </div>
+                <span style="color:#e50914;font-weight:900;">→</span>
+            </div>`).join("") || `<p style="color:#9ca3af;font-size:13px;">No new updates yet.</p>`}
+        </div>
+    `;
+    modal.style.display = "flex";
+};
+
+const origRenderAllNotif = window.renderAll;
+if (typeof origRenderAllNotif === "function") {
+    window.renderAll = function() {
+        origRenderAllNotif();
+        checkNewUpdatesBell();
+    };
+}
 if (currentUser) {
     enterSite();
 }
