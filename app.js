@@ -2003,40 +2003,56 @@ if (typeof prevSongRate === "function") {
         };
     }
 });
-/* === PEOPLE'S CHOICE POLL (MOVIE OF THE WEEK + GOLD BADGE) === */
-(function initPeoplesChoicePoll() {
+/* === WEEKEND MOVIE REQUEST POLL (SINGLE CLEAN POLL + ADMIN EDITOR) === */
+(function initWeekendRequestPoll() {
     function getWeekKey() {
         const d = new Date();
         const onejan = new Date(d.getFullYear(), 0, 1);
         const week = Math.ceil((((d - onejan) / 86400000) + onejan.getDay() + 1) / 7);
-        return d.getFullYear() + "_W" + week;
+        return d.getFullYear() + "_WKND_" + week;
     }
 
-    window.castWeeklyVote = async function(movieId) {
+    window.editWeekendPollOptions = async function() {
+        if (!isSuperAdmin()) return;
         const wk = getWeekKey();
-        const votedKey = "nhVoted_" + wk;
-        if (localStorage.getItem(votedKey)) {
-            alert("You have already voted this week! Come back next week to vote again.");
+        const input = prompt(
+            "Enter 2 to 4 Movie Titles for this Weekend Poll (separated by commas):\nExample: Avatar 3, Squid Game S3, Gladiator II",
+            "Avatar 3 (Agasobanuye), Squid Game Season 3, Gladiator II"
+        );
+        if (!input || !input.trim()) return;
+        const titles = input.split(",").map(s => s.trim()).filter(Boolean).slice(0, 4);
+        if (titles.length < 2) return alert("Please enter at least 2 movie titles separated by a comma!");
+
+        await fetch(DB_URL + "/weekendPollConfig/" + wk + ".json", {
+            method: "PUT",
+            body: JSON.stringify(titles)
+        });
+        renderWeekendPollSection();
+        alert("Weekend Poll updated!");
+    };
+
+    window.castWeekendVote = async function(optIndex) {
+        const wk = getWeekKey();
+        const votedKey = "nhWkndVoted_" + wk;
+        if (localStorage.getItem(votedKey) !== null) {
+            alert("You have already voted for this Weekend's movie! Check back next week.");
             return;
         }
         try {
-            const res = await fetch(DB_URL + "/weeklyPoll/" + wk + "/" + movieId + ".json");
+            const res = await fetch(DB_URL + "/weekendPollVotes/" + wk + "/opt_" + optIndex + ".json");
             const cur = (await res.json()) || 0;
-            await fetch(DB_URL + "/weeklyPoll/" + wk + "/" + movieId + ".json", {
+            await fetch(DB_URL + "/weekendPollVotes/" + wk + "/opt_" + optIndex + ".json", {
                 method: "PUT",
                 body: JSON.stringify(Number(cur) + 1)
             });
-            localStorage.setItem(votedKey, movieId);
-            renderWeeklyPollSection();
+            localStorage.setItem(votedKey, String(optIndex));
+            renderWeekendPollSection();
         } catch (e) {}
     };
 
-    async function renderWeeklyPollSection() {
+    async function renderWeekendPollSection() {
         const lbSec = document.getElementById("leaderboardSec");
         if (!lbSec) return;
-
-        const candidates = allMedia.filter(m => m.title && (m.type || "movie") !== "music").slice(0, 4);
-        if (candidates.length < 2) return;
 
         let pollWrap = document.getElementById("nhWeeklyPollWrap");
         if (!pollWrap) {
@@ -2047,67 +2063,61 @@ if (typeof prevSongRate === "function") {
         }
 
         const wk = getWeekKey();
+        let options = ["Avatar 3 (Agasobanuye)", "Squid Game Season 3", "Gladiator II"];
         let votesMap = {};
+
         try {
-            const r = await fetch(DB_URL + "/weeklyPoll/" + wk + ".json");
-            votesMap = (await r.json()) || {};
+            const [cfgRes, voteRes] = await Promise.all([
+                fetch(DB_URL + "/weekendPollConfig/" + wk + ".json"),
+                fetch(DB_URL + "/weekendPollVotes/" + wk + ".json")
+            ]);
+            const cfgData = await cfgRes.json();
+            if (Array.isArray(cfgData) && cfgData.length >= 2) options = cfgData;
+            votesMap = (await voteRes.json()) || {};
         } catch (e) {}
 
         let totalVotes = 0;
-        let winnerId = null;
         let maxVotes = 0;
-        candidates.forEach(c => {
-            const v = Number(votesMap[c.id]) || 0;
+        let winnerIdx = -1;
+        options.forEach((_, idx) => {
+            const v = Number(votesMap["opt_" + idx]) || 0;
             totalVotes += v;
-            if (v > maxVotes) { maxVotes = v; winnerId = c.id; }
+            if (v > maxVotes) { maxVotes = v; winnerIdx = idx; }
         });
 
-        // Apply Gold Badge on Winner Card across the site
-        if (winnerId && maxVotes > 0) {
-            document.querySelectorAll(".card").forEach(card => {
-                const btn = card.querySelector("button[onclick*='" + winnerId + "']");
-                const poster = card.querySelector(".card-poster");
-                if (btn && poster && !poster.querySelector(".nh-pchoice-badge")) {
-                    const gBadge = document.createElement("span");
-                    gBadge.className = "nh-pchoice-badge";
-                    gBadge.style.cssText = "position:absolute;bottom:8px;left:8px;right:8px;background:linear-gradient(90deg,#f59e0b,#fbbf24);color:#000;font-size:10px;font-weight:900;padding:3px 7px;border-radius:6px;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,0.6);z-index:4;";
-                    gBadge.innerText = "🏆 People's Choice";
-                    poster.appendChild(gBadge);
-                }
-            });
-        }
-
-        const userVotedId = localStorage.getItem("nhVoted_" + wk);
+        const userChoice = localStorage.getItem("nhWkndVoted_" + wk);
 
         pollWrap.innerHTML = `
             <div style="background:linear-gradient(155deg,#1a1410 0%,#0e111a 100%);border:1px solid rgba(251,191,36,0.35);border-radius:18px;padding:18px;box-shadow:0 14px 35px rgba(0,0,0,0.7);">
                 <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
                     <div>
-                        <h3 style="font-size:18px;font-weight:900;color:#fff;margin-bottom:2px;">🗳️ People's Choice: Movie of the Week</h3>
-                        <p style="font-size:12px;color:#cbd5e1;">Vote for your favorite release — the winner earns the <strong style="color:#fbbf24;">🏆 People's Choice</strong> Gold Badge!</p>
+                        <h3 style="font-size:18px;font-weight:900;color:#fff;margin-bottom:2px;">🗳️ Weekend Movie Poll: What Should We Drop Next?</h3>
+                        <p style="font-size:12px;color:#cbd5e1;">Vote for the translated movie you want uploaded this Weekend!</p>
                     </div>
-                    <span style="background:rgba(251,191,36,0.14);color:#fbbf24;border:1px solid rgba(251,191,36,0.35);font-size:11px;font-weight:800;padding:4px 10px;border-radius:20px;">${totalVotes} Total Vote${totalVotes === 1 ? '' : 's'}</span>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <span style="background:rgba(251,191,36,0.14);color:#fbbf24;border:1px solid rgba(251,191,36,0.35);font-size:11px;font-weight:800;padding:4px 10px;border-radius:20px;">${totalVotes} Vote${totalVotes === 1 ? '' : 's'}</span>
+                        ${isSuperAdmin() ? `<button type="button" onclick="editWeekendPollOptions()" class="btn-dark" style="padding:5px 11px;font-size:11px;border-color:#fbbf24;color:#fbbf24;">✏️ Set Weekend Movies</button>` : ""}
+                    </div>
                 </div>
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">
-                    ${candidates.map(c => {
-                        const v = Number(votesMap[c.id]) || 0;
+                <div style="display:flex;flex-direction:column;gap:9px;">
+                    ${options.map((title, idx) => {
+                        const v = Number(votesMap["opt_" + idx]) || 0;
                         const pct = totalVotes > 0 ? Math.round((v / totalVotes) * 100) : 0;
-                        const isWinner = c.id === winnerId && maxVotes > 0;
-                        const isMine = userVotedId === c.id;
+                        const isLeading = idx === winnerIdx && maxVotes > 0;
+                        const isMine = userChoice === String(idx);
                         return `
-                            <div style="background:#0c0e14;border:1px solid ${isWinner ? '#fbbf24' : 'rgba(255,255,255,0.08)'};border-radius:12px;padding:10px;display:flex;align-items:center;gap:10px;">
-                                <img src="${c.image}" style="width:46px;height:62px;border-radius:8px;object-fit:cover;flex-shrink:0;">
-                                <div style="flex:1;min-width:0;">
-                                    <div style="font-size:13px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${isWinner ? '🏆 ' : ''}${c.title}</div>
-                                    <div style="height:6px;background:#1e2230;border-radius:4px;overflow:hidden;margin:6px 0;">
-                                        <div style="width:${pct}%;height:100%;background:linear-gradient(90deg,#e50914,#fbbf24);"></div>
+                            <div style="background:#0c0e14;border:1px solid ${isLeading ? '#fbbf24' : 'rgba(255,255,255,0.08)'};border-radius:12px;padding:10px 14px;">
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;">
+                                    <span style="font-size:13.5px;font-weight:800;color:#fff;">${isLeading ? '🏆 ' : '🎬 '}${title}</span>
+                                    <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                                        <span style="font-size:11.5px;font-weight:800;color:#fbbf24;">${pct}% (${v})</span>
+                                        ${userChoice !== null
+                                            ? `<span style="font-size:11px;color:${isMine ? '#25D366' : '#6b7280'};font-weight:800;">${isMine ? '✓ Voted' : ''}</span>`
+                                            : `<button type="button" onclick="castWeekendVote(${idx})" class="btn-red" style="padding:4px 12px;font-size:11.5px;">Vote</button>`}
                                     </div>
-                                    <div style="display:flex;align-items:center;justify-content:space-between;">
-                                        <span style="font-size:11px;color:#fbbf24;font-weight:800;">${pct}% (${v})</span>
-                                        ${userVotedId
-                                            ? `<span style="font-size:11px;color:${isMine ? '#25D366' : '#6b7280'};font-weight:800;">${isMine ? '✓ Your Vote' : 'Voted'}</span>`
-                                            : `<button type="button" onclick="castWeeklyVote('${c.id}')" class="btn-red" style="padding:4px 10px;font-size:11px;">Vote</button>`}
-                                    </div>
+                                </div>
+                                <div style="height:6px;background:#1e2230;border-radius:4px;overflow:hidden;">
+                                    <div style="width:${pct}%;height:100%;background:linear-gradient(90deg,#e50914,#fbbf24);transition:width 0.4s;"></div>
                                 </div>
                             </div>
                         `;
@@ -2117,15 +2127,14 @@ if (typeof prevSongRate === "function") {
         `;
     }
 
-    const prevRenderAllPoll = window.renderAll;
-    if (typeof prevRenderAllPoll === "function") {
+    const prevRenderAllWknd = window.renderAll;
+    if (typeof prevRenderAllWknd === "function") {
         window.renderAll = function() {
-            prevRenderAllPoll();
-            renderWeeklyPollSection();
+            prevRenderAllWknd();
+            renderWeekendPollSection();
         };
     }
 })();
-
 if (currentUser) {
     enterSite();
 }
