@@ -1463,6 +1463,95 @@ window.deleteComment = async function(targetId, cId) {
     await fetch(DB_URL + "/comments/" + targetId + "/" + cId + ".json", { method: "DELETE" });
     loadComments(targetId);
 };
+/* === TOP 10 FANS LEADERBOARD (MONTHLY REWARDS & RECOGNITION) === */
+function renderLeaderboard() {
+    const sec = document.getElementById("leaderboardSec");
+    if (!sec) return;
+
+    const monthName = new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    const ranked = allUsers
+        .filter(u => u && u.username && u.username.toLowerCase() !== ADMIN_USER.toLowerCase())
+        .map(u => {
+            const watched = (Number(u.moviesWatched) || 0) + (Number(u.seriesWatched) || 0) + (Number(u.songsPlayed) || 0);
+            const timePts = Math.floor((Number(u.secondsSpent) || 0) / 60);
+            const points = (watched * 10) + timePts;
+            return { id: u.id, username: u.username, watched: watched, points: points };
+        })
+        .sort((a, b) => b.points - a.points || b.watched - a.watched)
+        .slice(0, 10);
+
+    if (!ranked.length) {
+        sec.innerHTML = "";
+        return;
+    }
+
+    const top3 = ranked.slice(0, 3);
+    const rest = ranked.slice(3, 10);
+    const medals = [
+        { icon: "🥇", bg: "linear-gradient(145deg,#3b2806,#16131c)", border: "#fbbf24", color: "#fbbf24", label: "#1 GOLD FAN" },
+        { icon: "🥈", bg: "linear-gradient(145deg,#262b38,#12141c)", border: "#cbd5e1", color: "#e2e8f0", label: "#2 SILVER FAN" },
+        { icon: "🥉", bg: "linear-gradient(145deg,#331c10,#141219)", border: "#d97706", color: "#f59e0b", label: "#3 BRONZE FAN" }
+    ];
+
+    sec.innerHTML = `
+        <style>
+            .nh-lb-box { background: linear-gradient(160deg, #15101f 0%, #0d1018 100%); border: 1px solid rgba(251,191,36,0.28); border-radius: 20px; padding: 22px; box-shadow: 0 18px 45px rgba(0,0,0,0.75); }
+            .nh-lb-top3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }
+            .nh-lb-pcard { border-radius: 14px; padding: 14px; text-align: center; position: relative; }
+            .nh-lb-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+            @media (max-width: 768px) {
+                .nh-lb-box { padding: 15px; }
+                .nh-lb-top3 { grid-template-columns: 1fr; gap: 10px; }
+                .nh-lb-list { grid-template-columns: 1fr; }
+            }
+        </style>
+        <div class="nh-lb-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.08);">
+                <div>
+                    <h2 style="font-size:clamp(18px,2.5vw,23px);font-weight:900;color:#fff;margin-bottom:3px;">🏆 Top 10 Fans Leaderboard</h2>
+                    <p style="font-size:12.5px;color:#cbd5e1;">Celebrating our most active members for <strong style="color:#fbbf24;">${monthName}</strong></p>
+                </div>
+                ${isSuperAdmin() ? `<button class="btn-dark" style="padding:6px 12px;font-size:11.5px;" onclick="resetMonthlyLeaderboard()">🔄 Reset Month</button>` : `<span style="background:rgba(251,191,36,0.14);color:#fbbf24;border:1px solid rgba(251,191,36,0.35);font-size:11px;font-weight:800;padding:4px 10px;border-radius:20px;">Monthly VIP Hall of Fame</span>`}
+            </div>
+
+            <div class="nh-lb-top3">
+                ${top3.map((u, i) => {
+                    const m = medals[i];
+                    const initial = u.username.charAt(0).toUpperCase();
+                    return `<div class="nh-lb-pcard" style="background:${m.bg};border:1.5px solid ${m.border};">
+                        <div style="font-size:10.5px;font-weight:900;color:${m.color};letter-spacing:0.6px;margin-bottom:8px;">${m.icon} ${m.label}</div>
+                        <div style="width:48px;height:48px;border-radius:50%;background:${m.border};color:#000;font-size:20px;font-weight:900;display:flex;align-items:center;justify-content:center;margin:0 auto 8px;">${initial}</div>
+                        <div style="font-size:16px;font-weight:900;color:#fff;margin-bottom:3px;">${u.username}</div>
+                        <div style="font-size:12px;color:#d1d5db;">🎬 ${u.watched} Watched • <strong style="color:${m.color};">${u.points} pts</strong></div>
+                    </div>`;
+                }).join("")}
+            </div>
+
+            ${rest.length ? `<div class="nh-lb-list">
+                ${rest.map((u, idx) => `<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);">
+                    <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                        <span style="width:24px;height:24px;border-radius:50%;background:#1f2433;color:#fbbf24;font-size:11.5px;font-weight:900;display:flex;align-items:center;justify-content:center;flex-shrink:0;">#${idx + 4}</span>
+                        <span style="font-size:13.5px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${u.username}</span>
+                    </div>
+                    <span style="font-size:12px;font-weight:800;color:#fbbf24;flex-shrink:0;">${u.points} pts</span>
+                </div>`).join("")}
+            </div>` : ""}
+        </div>
+    `;
+}
+
+window.resetMonthlyLeaderboard = async function() {
+    if (!isSuperAdmin()) return;
+    if (!confirm("Start a new month? This will reset monthly fan points to 0 for all users.")) return;
+    for (const u of allUsers) {
+        await fetch(DB_URL + "/users/" + u.id + ".json", {
+            method: "PATCH",
+            body: JSON.stringify({ moviesWatched: 0, seriesWatched: 0, songsPlayed: 0, secondsSpent: 0 })
+        });
+    }
+    loadData();
+    alert("Monthly Leaderboard has been reset for the new month!");
+};
 if (currentUser) {
     enterSite();
 }
