@@ -1766,14 +1766,14 @@ window.installNolanApp = async function() {
         }, 1200);
     });
 })();
-/* === CAST TO SMART TV (CHROMECAST & AIRPLAY) === */
+/* === CAST TO SMART TV + NOLANHUB 5-STAR RATING === */
 window.castToSmartTv = function() {
     const body = document.getElementById("mainModalBody");
     const vid = body ? body.querySelector("video") : null;
 
     if (vid && vid.remote && typeof vid.remote.prompt === "function") {
         vid.remote.prompt().catch(() => {
-            alert("Cast to Smart TV:\n• Make sure your phone/PC and Smart TV are on the same Wi-Fi.\n• Tap Chrome menu (⋮) -> 'Cast...' or use Screen Mirroring.");
+            alert("Cast to Smart TV:\n• Connect Phone/PC & Smart TV to the same Wi-Fi.\n• Tap Chrome menu (⋮) -> 'Cast...' or use Screen Mirroring.");
         });
         return;
     }
@@ -1783,24 +1783,90 @@ window.castToSmartTv = function() {
         return;
     }
 
-    alert("📺 Watch NolanHub on Your Smart TV:\n\n1. Connect your Phone/PC and Smart TV to the same Wi-Fi.\n2. Android: Swipe down Quick Settings -> tap 'Cast' or 'Smart View'.\n3. iPhone / iPad: Open Control Center -> tap 'Screen Mirroring' (AirPlay).\n4. PC (Chrome): Click the 3 dots (⋮) top-right -> 'Save and share' -> 'Cast...'.");
+    alert("📺 Watch NolanHub on Your Smart TV:\n\n1. Connect Phone/PC & Smart TV to the same Wi-Fi.\n2. Android: Swipe down Quick Settings -> tap 'Cast' or 'Smart View'.\n3. iPhone / iPad: Open Control Center -> tap 'Screen Mirroring' (AirPlay).\n4. PC (Chrome): Click 3 dots (⋮) top-right -> 'Save and share' -> 'Cast...'.");
 };
 
-const prevWatchCast = window.openMediaDetails;
-if (typeof prevWatchCast === "function") {
+window.rateNolanMedia = async function(id, stars) {
+    const item = allMedia.find(m => m.id === id);
+    if (!item) return;
+    const prevSum = Number(item.ratingSum) || 0;
+    const prevCount = Number(item.ratingCount) || 0;
+    const newSum = prevSum + stars;
+    const newCount = prevCount + 1;
+
+    item.ratingSum = newSum;
+    item.ratingCount = newCount;
+
+    const avg = (newSum / newCount).toFixed(1);
+    const labelEl = document.getElementById("nhRatingLabel");
+    if (labelEl) labelEl.innerText = `⭐ ${avg} / 5.0 (${newCount} vote${newCount > 1 ? 's' : ''}) — Thank you for rating!`;
+
+    try {
+        await fetch(DB_URL + "/media/" + id + ".json", {
+            method: "PATCH",
+            body: JSON.stringify({ ratingSum: newSum, ratingCount: newCount })
+        });
+    } catch (e) {}
+};
+
+function buildRatingWidget(item) {
+    const sum = Number(item.ratingSum) || 0;
+    const count = Number(item.ratingCount) || 0;
+    const avgText = count > 0 ? `${(sum / count).toFixed(1)} / 5.0 (${count} vote${count > 1 ? 's' : ''})` : "Not rated yet — Be the first to rate!";
+
+    return `
+        <div class="nh-rating-box" style="margin-top:14px;background:#0c0e14;border:1px solid rgba(251,191,36,0.28);border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+            <div>
+                <div style="font-size:12.5px;font-weight:900;color:#fbbf24;">⭐ NolanHub Audience Rating</div>
+                <div id="nhRatingLabel" style="font-size:12px;color:#d1d5db;margin-top:2px;">${avgText}</div>
+            </div>
+            <div style="display:flex;gap:5px;">
+                ${[1, 2, 3, 4, 5].map(n => `<button type="button" onclick="rateNolanMedia('${item.id}', ${n})" style="background:#181c28;border:1px solid rgba(251,191,36,0.45);color:#fbbf24;border-radius:8px;padding:5px 10px;font-size:13px;font-weight:900;cursor:pointer;" title="Rate ${n} Star${n > 1 ? 's' : ''}">${n}★</button>`).join("")}
+            </div>
+        </div>
+    `;
+}
+
+// Attach Cast to TV + 5-Star Rating on Movies & Series
+const prevWatchCastRate = window.openMediaDetails;
+if (typeof prevWatchCastRate === "function") {
     window.openMediaDetails = function(id, partIndex, selectedSeason) {
-        prevWatchCast(id, partIndex, selectedSeason);
+        prevWatchCastRate(id, partIndex, selectedSeason);
+        const item = allMedia.find(m => m.id === id);
         const body = document.getElementById("mainModalBody");
-        if (body && !body.querySelector(".nh-cast-tv-btn")) {
-            const topBar = body.firstElementChild;
-            if (topBar) {
+        if (item && body) {
+            // Add Cast to TV next to Mini-Player
+            const miniBtn = body.querySelector("button[onclick='minimizeToMiniPlayer()']");
+            if (miniBtn && miniBtn.parentElement && !body.querySelector(".nh-cast-tv-btn")) {
+                miniBtn.parentElement.style.gap = "8px";
                 const cBtn = document.createElement("button");
                 cBtn.type = "button";
                 cBtn.className = "btn-dark nh-cast-tv-btn";
-                cBtn.style.cssText = "padding:5px 12px;font-size:12px;border-color:#fbbf24;color:#fbbf24;margin-right:8px;cursor:pointer;";
+                cBtn.style.cssText = "padding:5px 12px;font-size:12px;border-color:#fbbf24;color:#fbbf24;cursor:pointer;";
                 cBtn.innerText = "📺 Cast to TV";
                 cBtn.onclick = castToSmartTv;
-                topBar.insertBefore(cBtn, topBar.firstChild);
+                miniBtn.parentElement.insertBefore(cBtn, miniBtn);
+            }
+            // Add 5-Star Rating before Comments
+            const commentsDiv = body.querySelector("#nhCommentsList")?.parentElement;
+            if (commentsDiv && !body.querySelector(".nh-rating-box")) {
+                commentsDiv.insertAdjacentHTML("beforebegin", buildRatingWidget(item));
+            }
+        }
+    };
+}
+
+// Attach 5-Star Rating on Songs
+const prevSongRate = window.playSong;
+if (typeof prevSongRate === "function") {
+    window.playSong = function(id, mode) {
+        prevSongRate(id, mode);
+        const item = allMedia.find(m => m.id === id);
+        const body = document.getElementById("mainModalBody");
+        if (item && body) {
+            const commentsDiv = body.querySelector("#nhCommentsList")?.parentElement;
+            if (commentsDiv && !body.querySelector(".nh-rating-box")) {
+                commentsDiv.insertAdjacentHTML("beforebegin", buildRatingWidget(item));
             }
         }
     };
