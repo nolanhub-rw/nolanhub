@@ -2003,6 +2003,128 @@ if (typeof prevSongRate === "function") {
         };
     }
 });
+/* === PEOPLE'S CHOICE POLL (MOVIE OF THE WEEK + GOLD BADGE) === */
+(function initPeoplesChoicePoll() {
+    function getWeekKey() {
+        const d = new Date();
+        const onejan = new Date(d.getFullYear(), 0, 1);
+        const week = Math.ceil((((d - onejan) / 86400000) + onejan.getDay() + 1) / 7);
+        return d.getFullYear() + "_W" + week;
+    }
+
+    window.castWeeklyVote = async function(movieId) {
+        const wk = getWeekKey();
+        const votedKey = "nhVoted_" + wk;
+        if (localStorage.getItem(votedKey)) {
+            alert("You have already voted this week! Come back next week to vote again.");
+            return;
+        }
+        try {
+            const res = await fetch(DB_URL + "/weeklyPoll/" + wk + "/" + movieId + ".json");
+            const cur = (await res.json()) || 0;
+            await fetch(DB_URL + "/weeklyPoll/" + wk + "/" + movieId + ".json", {
+                method: "PUT",
+                body: JSON.stringify(Number(cur) + 1)
+            });
+            localStorage.setItem(votedKey, movieId);
+            renderWeeklyPollSection();
+        } catch (e) {}
+    };
+
+    async function renderWeeklyPollSection() {
+        const lbSec = document.getElementById("leaderboardSec");
+        if (!lbSec) return;
+
+        const candidates = allMedia.filter(m => m.title && (m.type || "movie") !== "music").slice(0, 4);
+        if (candidates.length < 2) return;
+
+        let pollWrap = document.getElementById("nhWeeklyPollWrap");
+        if (!pollWrap) {
+            pollWrap = document.createElement("div");
+            pollWrap.id = "nhWeeklyPollWrap";
+            pollWrap.style.marginBottom = "18px";
+            lbSec.insertBefore(pollWrap, lbSec.firstChild);
+        }
+
+        const wk = getWeekKey();
+        let votesMap = {};
+        try {
+            const r = await fetch(DB_URL + "/weeklyPoll/" + wk + ".json");
+            votesMap = (await r.json()) || {};
+        } catch (e) {}
+
+        let totalVotes = 0;
+        let winnerId = null;
+        let maxVotes = 0;
+        candidates.forEach(c => {
+            const v = Number(votesMap[c.id]) || 0;
+            totalVotes += v;
+            if (v > maxVotes) { maxVotes = v; winnerId = c.id; }
+        });
+
+        // Apply Gold Badge on Winner Card across the site
+        if (winnerId && maxVotes > 0) {
+            document.querySelectorAll(".card").forEach(card => {
+                const btn = card.querySelector("button[onclick*='" + winnerId + "']");
+                const poster = card.querySelector(".card-poster");
+                if (btn && poster && !poster.querySelector(".nh-pchoice-badge")) {
+                    const gBadge = document.createElement("span");
+                    gBadge.className = "nh-pchoice-badge";
+                    gBadge.style.cssText = "position:absolute;bottom:8px;left:8px;right:8px;background:linear-gradient(90deg,#f59e0b,#fbbf24);color:#000;font-size:10px;font-weight:900;padding:3px 7px;border-radius:6px;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,0.6);z-index:4;";
+                    gBadge.innerText = "🏆 People's Choice";
+                    poster.appendChild(gBadge);
+                }
+            });
+        }
+
+        const userVotedId = localStorage.getItem("nhVoted_" + wk);
+
+        pollWrap.innerHTML = `
+            <div style="background:linear-gradient(155deg,#1a1410 0%,#0e111a 100%);border:1px solid rgba(251,191,36,0.35);border-radius:18px;padding:18px;box-shadow:0 14px 35px rgba(0,0,0,0.7);">
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+                    <div>
+                        <h3 style="font-size:18px;font-weight:900;color:#fff;margin-bottom:2px;">🗳️ People's Choice: Movie of the Week</h3>
+                        <p style="font-size:12px;color:#cbd5e1;">Vote for your favorite release — the winner earns the <strong style="color:#fbbf24;">🏆 People's Choice</strong> Gold Badge!</p>
+                    </div>
+                    <span style="background:rgba(251,191,36,0.14);color:#fbbf24;border:1px solid rgba(251,191,36,0.35);font-size:11px;font-weight:800;padding:4px 10px;border-radius:20px;">${totalVotes} Total Vote${totalVotes === 1 ? '' : 's'}</span>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">
+                    ${candidates.map(c => {
+                        const v = Number(votesMap[c.id]) || 0;
+                        const pct = totalVotes > 0 ? Math.round((v / totalVotes) * 100) : 0;
+                        const isWinner = c.id === winnerId && maxVotes > 0;
+                        const isMine = userVotedId === c.id;
+                        return `
+                            <div style="background:#0c0e14;border:1px solid ${isWinner ? '#fbbf24' : 'rgba(255,255,255,0.08)'};border-radius:12px;padding:10px;display:flex;align-items:center;gap:10px;">
+                                <img src="${c.image}" style="width:46px;height:62px;border-radius:8px;object-fit:cover;flex-shrink:0;">
+                                <div style="flex:1;min-width:0;">
+                                    <div style="font-size:13px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${isWinner ? '🏆 ' : ''}${c.title}</div>
+                                    <div style="height:6px;background:#1e2230;border-radius:4px;overflow:hidden;margin:6px 0;">
+                                        <div style="width:${pct}%;height:100%;background:linear-gradient(90deg,#e50914,#fbbf24);"></div>
+                                    </div>
+                                    <div style="display:flex;align-items:center;justify-content:space-between;">
+                                        <span style="font-size:11px;color:#fbbf24;font-weight:800;">${pct}% (${v})</span>
+                                        ${userVotedId
+                                            ? `<span style="font-size:11px;color:${isMine ? '#25D366' : '#6b7280'};font-weight:800;">${isMine ? '✓ Your Vote' : 'Voted'}</span>`
+                                            : `<button type="button" onclick="castWeeklyVote('${c.id}')" class="btn-red" style="padding:4px 10px;font-size:11px;">Vote</button>`}
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }).join("")}
+                </div>
+            </div>
+        `;
+    }
+
+    const prevRenderAllPoll = window.renderAll;
+    if (typeof prevRenderAllPoll === "function") {
+        window.renderAll = function() {
+            prevRenderAllPoll();
+            renderWeeklyPollSection();
+        };
+    }
+})();
 
 if (currentUser) {
     enterSite();
