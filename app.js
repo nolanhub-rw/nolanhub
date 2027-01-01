@@ -2384,6 +2384,112 @@ if (typeof prevSongRate === "function") {
         };
     }
 });
+/* === UNIVERSAL WORKING SHARE BUTTON (+15 PTS) ON MOVIES, SERIES, SONGS & NEWS === */
+(function initUniversalWorkingShare() {
+    window.shareNolanItem = function(kind, id, title) {
+        const baseUrl = "https://nolanhub-rw.github.io/nolanhub/";
+        const deepUrl = baseUrl + "?" + kind + "=" + encodeURIComponent(id);
+        const shareMsg = "🔥 " + (title || "Check this out") + " on NolanHub:\n" + deepUrl;
+
+        // 1. Copy link to clipboard automatically
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(deepUrl).catch(() => {});
+        }
+
+        // 2. Award +15 Fan Points in background
+        if (currentUser && !isSuperAdmin()) {
+            fetch(DB_URL + "/users/" + currentUser.id + "/secondsSpent.json")
+                .then(r => r.json())
+                .then(curSec => {
+                    fetch(DB_URL + "/users/" + currentUser.id + ".json", {
+                        method: "PATCH",
+                        body: JSON.stringify({ secondsSpent: (Number(curSec) || 0) + 900 })
+                    });
+                }).catch(() => {});
+        }
+
+        // 3. Open Native Share Sheet on Mobile or WhatsApp Web on PC
+        if (navigator.share) {
+            navigator.share({
+                title: title || "NolanHub",
+                text: "🔥 " + (title || "") + " on NolanHub",
+                url: deepUrl
+            }).catch(() => {});
+            return;
+        }
+
+        const waEndpoint = ["https:/", "whatsapp.com", "send?text="].join("/");
+        window.open(waEndpoint + encodeURIComponent(shareMsg), "_blank", "noopener");
+    };
+
+    // Attach to Movies & Series
+    const prevM = window.openMediaDetails;
+    if (typeof prevM === "function") {
+        window.openMediaDetails = function(id, a2, a3) {
+            prevM(id, a2, a3);
+            const item = allMedia.find(m => m.id === id);
+            const body = document.getElementById("mainModalBody");
+            if (item && body && !body.querySelector(".nh-u-share")) {
+                const favBtn = body.querySelector("button[onclick^='toggleFavorite']");
+                if (favBtn && favBtn.parentElement) {
+                    const b = document.createElement("button");
+                    b.type = "button";
+                    b.className = "btn-dark nh-u-share";
+                    b.style.cssText = "padding:7px 14px;font-size:12.5px;border-color:#25D366;color:#25D366;cursor:pointer;";
+                    b.innerText = "📲 Share (+15 pts)";
+                    b.onclick = function() { shareNolanItem("watch", item.id, item.title); };
+                    favBtn.parentElement.appendChild(b);
+                }
+            }
+        };
+    }
+
+    // Attach to Songs (Studio Player)
+    const prevS = window.playSong;
+    if (typeof prevS === "function") {
+        window.playSong = function(id, mode) {
+            prevS(id, mode);
+            const item = allMedia.find(m => m.id === id);
+            const body = document.getElementById("mainModalBody");
+            if (item && body) {
+                body.querySelectorAll("a").forEach(a => {
+                    if ((a.innerText || "").includes("Share")) {
+                        const b = document.createElement("button");
+                        b.type = "button";
+                        b.className = "btn-dark nh-u-share";
+                        b.style.cssText = "padding:8px 12px;font-size:12px;border-color:#25D366;color:#25D366;cursor:pointer;";
+                        b.innerText = "📲 Share (+15 pts)";
+                        b.onclick = function() { shareNolanItem("song", item.id, item.title + " - " + (item.creator || "")); };
+                        a.parentNode.replaceChild(b, a);
+                    }
+                });
+            }
+        };
+    }
+
+    // Attach to Entertainment News
+    const prevN = window.openNewsReader;
+    if (typeof prevN === "function") {
+        window.openNewsReader = function(id) {
+            prevN(id);
+            const n = allNews.find(x => x.id === id);
+            const body = document.getElementById("mainModalBody");
+            if (n && body) {
+                body.querySelectorAll("a").forEach(a => {
+                    if ((a.innerText || "").includes("Share")) {
+                        const b = document.createElement("button");
+                        b.type = "button";
+                        b.className = "nh-u-share";
+                        b.style.cssText = "flex:1;background:#25D366;color:#000;border:none;text-align:center;padding:11px;border-radius:10px;font-size:13.5px;font-weight:800;cursor:pointer;";
+                        b.innerText = "📲 Share on WhatsApp (+15 pts)";
+                        b.onclick = function() { shareNolanItem("news", n.id, n.title); };
+                        a.parentNode.replaceChild(b, a);
+                    }
+                });
+            }
+        };
+    }
+})();
 
 if (currentUser) {
     enterSite();
