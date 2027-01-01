@@ -413,6 +413,7 @@ window.renderAll = function() {
     renderMovies(movies);
     renderMusic(songs);
     renderNews(allNews);
+    renderLeaderboard();
 };
 let heroSlideIdx = 0;
 let heroSlidesList = [];
