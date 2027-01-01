@@ -1,0 +1,8 @@
+/* TEAM */
+Founder & Lead Developer: Nolan
+Site: NolanHub Entertainment
+Location: Kigali, Rwanda
+
+/* SITE */
+Last update: 2027/01/01
+Standards: HTML5, CSS3, ES6 JavaScript, Firebase
