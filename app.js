@@ -1,4 +1,4 @@
-/* === NOLANHUB PRO 3.0: MULTI-PART MOVIES & SERIES EPISODES + ADMIN & USER DASHBOARD === */
+/*! NolanHub Web Application v2.4 | Built by Nolan (Kigali, RW) | All Rights Reserved 2027 */
 const DB_URL = "https://" + "nolanhub-9b543-default-rtdb" + ".firebaseio.com";
 const ADMIN_USER = "Nolan";
 const ADMIN_PASS = "nolan2027";
