@@ -1739,9 +1739,9 @@ if (typeof origRenderAllNotif === "function") {
         checkNewUpdatesBell();
     };
 }
-/* === SMART DEEP-LINK SHARE (+15 FAN POINTS) & AUTO-OPEN === */
+/* === SMART DEEP-LINK SHARE (+15 FAN POINTS) ON MOVIES, SONGS & NEWS === */
 window.shareNolanItem = async function(kind, id, title) {
-    const baseUrl = "https://github.io";
+    const baseUrl = window.location.origin + window.location.pathname;
     const deepUrl = baseUrl + "?" + kind + "=" + encodeURIComponent(id);
     const msg = encodeURIComponent("🔥 " + (title || "Check this out") + " on NolanHub:\n" + deepUrl);
 
@@ -1756,10 +1756,12 @@ window.shareNolanItem = async function(kind, id, title) {
         } catch (e) {}
     }
 
-    window.open("https://wa.me" + msg, "_blank");
+    const waLink = "https://whatsapp.com" + msg;
+    const opened = window.open(waLink, "_blank");
+    if (!opened) window.location.href = waLink;
 };
 
-// Auto-add Share button to Watch Modal & Handle incoming Deep Links
+// Upgrade Share button on Movies & Series
 const origWatchShare = window.openMediaDetails;
 if (typeof origWatchShare === "function") {
     window.openMediaDetails = function(id, partIndex, selectedSeason) {
@@ -1770,11 +1772,62 @@ if (typeof origWatchShare === "function") {
             const favBtn = body.querySelector("button[onclick^='toggleFavorite']");
             if (favBtn && favBtn.parentElement && !body.querySelector(".nh-share-deep-btn")) {
                 const sBtn = document.createElement("button");
+                sBtn.type = "button";
                 sBtn.className = "btn-dark nh-share-deep-btn";
-                sBtn.style.cssText = "padding:7px 14px;font-size:12.5px;border-color:#25D366;color:#25D366;";
+                sBtn.style.cssText = "padding:7px 14px;font-size:12.5px;border-color:#25D366;color:#25D366;cursor:pointer;";
                 sBtn.innerText = "📲 Share (+15 pts)";
-                sBtn.onclick = function() { shareNolanItem("watch", item.id, item.title); };
+                sBtn.onclick = function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    shareNolanItem("watch", item.id, item.title);
+                };
                 favBtn.parentElement.appendChild(sBtn);
+            }
+        }
+    };
+}
+
+// Upgrade Share button on Songs (Studio Player)
+const origSongShare = window.playSong;
+if (typeof origSongShare === "function") {
+    window.playSong = function(id, mode) {
+        origSongShare(id, mode);
+        const item = allMedia.find(m => m.id === id);
+        const body = document.getElementById("mainModalBody");
+        if (item && body) {
+            const oldShareLinks = body.querySelectorAll("a[href*='wa.me']");
+            oldShareLinks.forEach(a => {
+                a.href = "javascript:void(0)";
+                a.removeAttribute("target");
+                a.style.borderColor = "#25D366";
+                a.style.color = "#25D366";
+                a.innerText = "📲 Share (+15 pts)";
+                a.onclick = function(e) {
+                    e.preventDefault();
+                    shareNolanItem("song", item.id, item.title + " - " + (item.creator || ""));
+                };
+            });
+        }
+    };
+}
+
+// Upgrade Share button on Entertainment News
+const origNewsShare = window.openNewsReader;
+if (typeof origNewsShare === "function") {
+    window.openNewsReader = function(id) {
+        origNewsShare(id);
+        const n = allNews.find(x => x.id === id);
+        const body = document.getElementById("mainModalBody");
+        if (n && body) {
+            const oldNewsShare = body.querySelector("a[href*='wa.me']");
+            if (oldNewsShare) {
+                oldNewsShare.href = "javascript:void(0)";
+                oldNewsShare.removeAttribute("target");
+                oldNewsShare.innerText = "📲 Share on WhatsApp (+15 pts)";
+                oldNewsShare.onclick = function(e) {
+                    e.preventDefault();
+                    shareNolanItem("news", n.id, n.title);
+                };
             }
         }
     };
