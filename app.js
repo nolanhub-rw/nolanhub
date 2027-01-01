@@ -1292,6 +1292,7 @@ window.openAddModal = function(kind) {
             <input id="mImage" class="inp" placeholder="Cover Image URL">
             <input id="mLink" class="inp" placeholder="Video / Google Drive Link">
             <input id="mAudioLink" class="inp" placeholder="Audio Link (Optional)">
+            <textarea id="mLyrics" class="inp" rows="4" placeholder="Song Lyrics (Optional - Paste lyrics here...)"></textarea>
             <div style="display:flex;gap:8px;"><button class="btn-red" style="flex:1;" onclick="saveMedia()">Save Song</button><button class="btn-dark" onclick="openAdminDashboard()">Back</button></div>`;
     } else {
         body.innerHTML = `<h3 style="margin-bottom:12px;">+ Add Entertainment News</h3>
