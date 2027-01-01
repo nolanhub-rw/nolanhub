@@ -1616,235 +1616,118 @@ window.installNolanApp = async function() {
         alert("Install NolanHub App:\n• Android (Chrome): Tap 3 dots (⋮) -> 'Install app' or 'Add to Home screen'.\n• iPhone (Safari): Tap Share (↑) -> 'Add to Home Screen'.\n• PC (Chrome/Edge): Click the Install icon in the top address bar.");
     }
 };
-/* === BACKGROUND AUDIO & LOCK SCREEN MEDIA SESSION (SPOTIFY / BOOMPLAY STYLE) === */
-function toDirectAudioUrl(url) {
-    if (!url) return "";
-    const m = url.match(/\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-    if (m && m[1]) return "https://google.com" + m[1];
-    return url;
-}
+/* === CLEAN MEDIA SESSION + WORKING DEEP-LINK SHARE (+15 PTS) === */
+(function initNolanProAddons() {
+    window.shareNolanItem = function(kind, id, title) {
+        const baseUrl = window.location.origin + window.location.pathname;
+        const deepUrl = baseUrl + "?" + kind + "=" + encodeURIComponent(id);
+        const msg = encodeURIComponent("🔥 " + (title || "Check this out") + " on NolanHub:\n" + deepUrl);
+        const waLink = "https://whatsapp.com" + msg;
 
-const origPlaySongFn = window.playSong;
-if (typeof origPlaySongFn === "function") {
-    window.playSong = function(id, mode) {
-        origPlaySongFn(id, mode);
-        const songs = allMedia.filter(m => m.type === "music");
-        const curIdx = songs.findIndex(m => m.id === id);
-        const item = songs[curIdx] || allMedia.find(m => m.id === id);
-        if (!item) return;
+        window.open(waLink, "_blank", "noopener");
 
-        // Upgrade Audio Mode to Native Lock-Screen Compatible Audio when Audio Link is provided
-        if (mode === "audio" && item.audioLink) {
-            const directAudio = toDirectAudioUrl(item.audioLink);
-            const modalBody = document.getElementById("mainModalBody");
-            const frameWrap = modalBody ? modalBody.querySelector("iframe") : null;
-            if (frameWrap && frameWrap.parentElement) {
-                frameWrap.parentElement.innerHTML = `<audio id="nhNativeAudio" controls autoplay style="width:100%;margin-top:22px;"><source src="${directAudio}"></audio>`;
-                const audioEl = document.getElementById("nhNativeAudio");
-                if (audioEl && songs.length > 1) {
-                    audioEl.addEventListener("ended", function() {
-                        const nextTrack = songs[(curIdx + 1) % songs.length];
-                        if (nextTrack) window.playSong(nextTrack.id, "audio");
+        if (currentUser && !isSuperAdmin()) {
+            fetch(DB_URL + "/users/" + currentUser.id + "/secondsSpent.json")
+                .then(r => r.json())
+                .then(curSec => {
+                    fetch(DB_URL + "/users/" + currentUser.id + ".json", {
+                        method: "PATCH",
+                        body: JSON.stringify({ secondsSpent: (Number(curSec) || 0) + 900 })
+                    });
+                }).catch(() => {});
+        }
+    };
+
+    // 1. Movies & Series Share Button
+    const prevMediaFn = window.openMediaDetails;
+    if (typeof prevMediaFn === "function") {
+        window.openMediaDetails = function(id, partIndex, selectedSeason) {
+            prevMediaFn(id, partIndex, selectedSeason);
+            const item = allMedia.find(m => m.id === id);
+            const body = document.getElementById("mainModalBody");
+            if (item && body) {
+                const favBtn = body.querySelector("button[onclick^='toggleFavorite']");
+                if (favBtn && favBtn.parentElement && !body.querySelector(".nh-share-deep-btn")) {
+                    const sBtn = document.createElement("button");
+                    sBtn.type = "button";
+                    sBtn.className = "btn-dark nh-share-deep-btn";
+                    sBtn.style.cssText = "padding:7px 14px;font-size:12.5px;border-color:#25D366;color:#25D366;cursor:pointer;";
+                    sBtn.innerText = "📲 Share (+15 pts)";
+                    sBtn.onclick = function() { shareNolanItem("watch", item.id, item.title); };
+                    favBtn.parentElement.appendChild(sBtn);
+                }
+            }
+        };
+    }
+
+    // 2. Songs Share Button + Lock Screen Metadata (Keeps Google Drive Audio Playing!)
+    const prevSongFn = window.playSong;
+    if (typeof prevSongFn === "function") {
+        window.playSong = function(id, mode) {
+            prevSongFn(id, mode);
+            const songs = allMedia.filter(m => m.type === "music");
+            const curIdx = songs.findIndex(m => m.id === id);
+            const item = songs[curIdx] || allMedia.find(m => m.id === id);
+            const body = document.getElementById("mainModalBody");
+
+            if (item && body) {
+                const oldLinks = body.querySelectorAll("a[href*='wa.me'], a[href*='whatsapp.com']");
+                oldLinks.forEach(a => {
+                    const newBtn = document.createElement("button");
+                    newBtn.type = "button";
+                    newBtn.className = "btn-dark";
+                    newBtn.style.cssText = "padding:8px 12px;font-size:12px;border-color:#25D366;color:#25D366;cursor:pointer;";
+                    newBtn.innerText = "📲 Share (+15 pts)";
+                    newBtn.onclick = function() { shareNolanItem("song", item.id, item.title + " - " + (item.creator || "")); };
+                    a.parentNode.replaceChild(newBtn, a);
+                });
+
+                if ("mediaSession" in navigator) {
+                    navigator.mediaSession.metadata = new MediaMetadata({
+                        title: item.title || "NolanHub Track",
+                        artist: item.creator || "Rwandan Artist",
+                        album: "NolanHub Music",
+                        artwork: item.image ? [{ src: item.image, sizes: "512x512", type: "image/jpeg" }] : []
                     });
                 }
             }
-        }
-
-        // Register Lock-Screen Controls & Cover Art (Media Session API)
-        if ("mediaSession" in navigator) {
-            navigator.mediaSession.metadata = new MediaMetadata({
-                title: item.title || "NolanHub Track",
-                artist: item.creator || "Rwandan Artist",
-                album: "NolanHub Music",
-                artwork: item.image ? [
-                    { src: item.image, sizes: "192x192", type: "image/jpeg" },
-                    { src: item.image, sizes: "512x512", type: "image/jpeg" }
-                ] : []
-            });
-
-            if (songs.length > 1) {
-                navigator.mediaSession.setActionHandler("previoustrack", function() {
-                    const prev = songs[(curIdx - 1 + songs.length) % songs.length];
-                    if (prev) window.playSong(prev.id, "audio");
-                });
-                navigator.mediaSession.setActionHandler("nexttrack", function() {
-                    const next = songs[(curIdx + 1) % songs.length];
-                    if (next) window.playSong(next.id, "audio");
-                });
-            }
-        }
-    };
-}
-/* === SMART LIVE NOTIFICATION BELL & BROWSER ALERTS === */
-function checkNewUpdatesBell() {
-    const badge = document.getElementById("nhNotifBadge");
-    if (!badge) return;
-    const latestMovie = allMedia[0];
-    const latestNews = allNews[0];
-    const latestId = (latestMovie ? latestMovie.id : "") + "_" + (latestNews ? latestNews.id : "");
-    const seenId = localStorage.getItem("nhLastSeenAlertId") || "";
-
-    if (latestId && latestId !== "_" && latestId !== seenId) {
-        badge.style.display = "inline-block";
-        badge.innerText = "NEW";
-        if ("Notification" in window && Notification.permission === "granted" && seenId !== "") {
-            const alertTitle = latestNews ? ("📰 " + latestNews.title) : ("🎬 New on NolanHub: " + latestMovie.title);
-            try { new Notification("NolanHub Alert", { body: alertTitle, icon: "logo.png" }); } catch (e) {}
-        }
-    }
-}
-
-window.openNotificationsBell = async function() {
-    if ("Notification" in window && Notification.permission === "default") {
-        try { await Notification.requestPermission(); } catch (e) {}
+        };
     }
 
-    const latestMovie = allMedia[0];
-    const latestNews = allNews[0];
-    const latestId = (latestMovie ? latestMovie.id : "") + "_" + (latestNews ? latestNews.id : "");
-    localStorage.setItem("nhLastSeenAlertId", latestId);
-    const badge = document.getElementById("nhNotifBadge");
-    if (badge) badge.style.display = "none";
-
-    const recentItems = [
-        ...allMedia.slice(0, 3).map(m => ({ title: (m.type === "music" ? "🎵 " : "🎬 ") + m.title, sub: m.creator || "New Release", img: m.image, action: m.type === "music" ? `playSong('${m.id}','audio')` : `openMediaDetails('${m.id}',0)` })),
-        ...allNews.slice(0, 2).map(n => ({ title: "📰 " + n.title, sub: n.category || "Showbiz News", img: n.image, action: `openNewsReader('${n.id}')` }))
-    ];
-
-    const modal = document.getElementById("mainModal");
-    const body = document.getElementById("mainModalBody");
-    body.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <h3 style="font-size:18px;font-weight:900;">🔔 Latest on NolanHub</h3>
-            <button class="btn-red" onclick="closeMainModal()">✕ Close</button>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:8px;">
-            ${recentItems.map(it => `<div onclick="${it.action}" style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:#0c0e14;border:1px solid rgba(255,255,255,0.08);cursor:pointer;">
-                <img src="${it.img || 'logo.png'}" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0;">
-                <div style="min-width:0;flex:1;">
-                    <div style="font-size:13px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${it.title}</div>
-                    <div style="font-size:11px;color:#fbbf24;">${it.sub}</div>
-                </div>
-                <span style="color:#e50914;font-weight:900;">→</span>
-            </div>`).join("") || `<p style="color:#9ca3af;font-size:13px;">No new updates yet.</p>`}
-        </div>
-    `;
-    modal.style.display = "flex";
-};
-
-const origRenderAllNotif = window.renderAll;
-if (typeof origRenderAllNotif === "function") {
-    window.renderAll = function() {
-        origRenderAllNotif();
-        checkNewUpdatesBell();
-    };
-}
-/* === SMART DEEP-LINK SHARE (+15 FAN POINTS) ON MOVIES, SONGS & NEWS === */
-window.shareNolanItem = async function(kind, id, title) {
-    const baseUrl = window.location.origin + window.location.pathname;
-    const deepUrl = baseUrl + "?" + kind + "=" + encodeURIComponent(id);
-    const msg = encodeURIComponent("🔥 " + (title || "Check this out") + " on NolanHub:\n" + deepUrl);
-
-    if (currentUser && !isSuperAdmin()) {
-        try {
-            const res = await fetch(DB_URL + "/users/" + currentUser.id + "/secondsSpent.json");
-            const curSec = (await res.json()) || 0;
-            await fetch(DB_URL + "/users/" + currentUser.id + ".json", {
-                method: "PATCH",
-                body: JSON.stringify({ secondsSpent: curSec + 900 })
-            });
-        } catch (e) {}
+    // 3. Entertainment News Share Button
+    const prevNewsFn = window.openNewsReader;
+    if (typeof prevNewsFn === "function") {
+        window.openNewsReader = function(id) {
+            prevNewsFn(id);
+            const n = allNews.find(x => x.id === id);
+            const body = document.getElementById("mainModalBody");
+            if (n && body) {
+                const oldNewsLink = body.querySelector("a[href*='wa.me'], a[href*='whatsapp.com']");
+                if (oldNewsLink) {
+                    const newBtn = document.createElement("button");
+                    newBtn.type = "button";
+                    newBtn.style.cssText = "flex:1;background:#25D366;color:#000;border:none;text-align:center;padding:11px;border-radius:10px;font-size:13.5px;font-weight:800;cursor:pointer;";
+                    newBtn.innerText = "📲 Share on WhatsApp (+15 pts)";
+                    newBtn.onclick = function() { shareNolanItem("news", n.id, n.title); };
+                    oldNewsLink.parentNode.replaceChild(newBtn, oldNewsLink);
+                }
+            }
+        };
     }
 
-    const waLink = "https://whatsapp.com" + msg;
-    const opened = window.open(waLink, "_blank");
-    if (!opened) window.location.href = waLink;
-};
-
-// Upgrade Share button on Movies & Series
-const origWatchShare = window.openMediaDetails;
-if (typeof origWatchShare === "function") {
-    window.openMediaDetails = function(id, partIndex, selectedSeason) {
-        origWatchShare(id, partIndex, selectedSeason);
-        const item = allMedia.find(m => m.id === id);
-        const body = document.getElementById("mainModalBody");
-        if (item && body) {
-            const favBtn = body.querySelector("button[onclick^='toggleFavorite']");
-            if (favBtn && favBtn.parentElement && !body.querySelector(".nh-share-deep-btn")) {
-                const sBtn = document.createElement("button");
-                sBtn.type = "button";
-                sBtn.className = "btn-dark nh-share-deep-btn";
-                sBtn.style.cssText = "padding:7px 14px;font-size:12.5px;border-color:#25D366;color:#25D366;cursor:pointer;";
-                sBtn.innerText = "📲 Share (+15 pts)";
-                sBtn.onclick = function(e) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    shareNolanItem("watch", item.id, item.title);
-                };
-                favBtn.parentElement.appendChild(sBtn);
-            }
-        }
-    };
-}
-
-// Upgrade Share button on Songs (Studio Player)
-const origSongShare = window.playSong;
-if (typeof origSongShare === "function") {
-    window.playSong = function(id, mode) {
-        origSongShare(id, mode);
-        const item = allMedia.find(m => m.id === id);
-        const body = document.getElementById("mainModalBody");
-        if (item && body) {
-            const oldShareLinks = body.querySelectorAll("a[href*='wa.me']");
-            oldShareLinks.forEach(a => {
-                a.href = "javascript:void(0)";
-                a.removeAttribute("target");
-                a.style.borderColor = "#25D366";
-                a.style.color = "#25D366";
-                a.innerText = "📲 Share (+15 pts)";
-                a.onclick = function(e) {
-                    e.preventDefault();
-                    shareNolanItem("song", item.id, item.title + " - " + (item.creator || ""));
-                };
-            });
-        }
-    };
-}
-
-// Upgrade Share button on Entertainment News
-const origNewsShare = window.openNewsReader;
-if (typeof origNewsShare === "function") {
-    window.openNewsReader = function(id) {
-        origNewsShare(id);
-        const n = allNews.find(x => x.id === id);
-        const body = document.getElementById("mainModalBody");
-        if (n && body) {
-            const oldNewsShare = body.querySelector("a[href*='wa.me']");
-            if (oldNewsShare) {
-                oldNewsShare.href = "javascript:void(0)";
-                oldNewsShare.removeAttribute("target");
-                oldNewsShare.innerText = "📲 Share on WhatsApp (+15 pts)";
-                oldNewsShare.onclick = function(e) {
-                    e.preventDefault();
-                    shareNolanItem("news", n.id, n.title);
-                };
-            }
-        }
-    };
-}
-
-// Auto-open shared movie, song, or news when visitor clicks a shared link
-window.addEventListener("load", function() {
-    setTimeout(function() {
-        const params = new URLSearchParams(window.location.search);
-        const watchId = params.get("watch");
-        const songId = params.get("song");
-        const newsId = params.get("news");
-        if (watchId && typeof openMediaDetails === "function") openMediaDetails(watchId, 0);
-        else if (songId && typeof playSong === "function") playSong(songId, "audio");
-        else if (newsId && typeof openNewsReader === "function") openNewsReader(newsId);
-    }, 1500);
-});
+    // 4. Auto-open Shared Links
+    window.addEventListener("load", function() {
+        setTimeout(function() {
+            const params = new URLSearchParams(window.location.search);
+            const watchId = params.get("watch");
+            const songId = params.get("song");
+            const newsId = params.get("news");
+            if (watchId && typeof openMediaDetails === "function") openMediaDetails(watchId, 0);
+            else if (songId && typeof playSong === "function") playSong(songId, "audio");
+            else if (newsId && typeof openNewsReader === "function") openNewsReader(newsId);
+        }, 1200);
+    });
+})();
 if (currentUser) {
     enterSite();
 }
