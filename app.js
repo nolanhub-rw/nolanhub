@@ -2365,6 +2365,25 @@ if (typeof prevSongRate === "function") {
         };
     }
 })();
+/* === LIVE VIDEO PLAYER WATERMARK OVERLAY (MOVIES, SERIES & MUSIC VIDEOS) === */
+["openMediaDetails", "playSong"].forEach(function(fnName) {
+    const prevFn = window[fnName];
+    if (typeof prevFn === "function") {
+        window[fnName] = function(id, a2, a3) {
+            prevFn(id, a2, a3);
+            const body = document.getElementById("mainModalBody");
+            const mediaEl = body ? body.querySelector("iframe, video") : null;
+            if (mediaEl && mediaEl.parentElement && !mediaEl.parentElement.querySelector(".nh-vid-wm")) {
+                mediaEl.parentElement.style.position = "relative";
+                const vWm = document.createElement("div");
+                vWm.className = "nh-vid-wm";
+                vWm.style.cssText = "position:absolute;top:12px;left:12px;z-index:4;background:rgba(8,9,12,0.68);backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,0.18);color:#fff;font-size:11px;font-weight:900;letter-spacing:0.5px;padding:4px 10px;border-radius:7px;pointer-events:none;display:inline-flex;align-items:center;gap:5px;box-shadow:0 4px 12px rgba(0,0,0,0.5);";
+                vWm.innerHTML = `<span style="color:#e50914;font-size:12px;">●</span> NolanHub`;
+                mediaEl.parentElement.appendChild(vWm);
+            }
+        };
+    }
+});
 
 if (currentUser) {
     enterSite();
