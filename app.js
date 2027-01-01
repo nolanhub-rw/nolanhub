@@ -1565,8 +1565,6 @@ window.resetMonthlyLeaderboard = async function() {
     loadData();
     alert("Monthly Leaderboard has been reset for the new month!");
 };
-<button id="pwaInstallBtn" onclick="installNolanApp()" class="btn-dark" style="display:none;border-color:#fbbf24;color:#fbbf24;">📲 Install App</button>
-
 if (currentUser) {
     enterSite();
 }
