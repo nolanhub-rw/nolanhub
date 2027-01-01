@@ -1988,6 +1988,21 @@ if (typeof prevSongRate === "function") {
         }
     });
 })();
+/* === SHOW 5-STAR RATING RIGHT ABOVE COMMENTS === */
+["openMediaDetails", "playSong"].forEach(function(fnName) {
+    const prevFn = window[fnName];
+    if (typeof prevFn === "function") {
+        window[fnName] = function(id, a2, a3) {
+            prevFn(id, a2, a3);
+            const item = allMedia.find(m => m.id === id);
+            const body = document.getElementById("mainModalBody");
+            const commentsWrap = body ? body.querySelector(".nh-comments-wrap") : null;
+            if (item && commentsWrap && !body.querySelector(".nh-rating-box") && typeof buildRatingWidget === "function") {
+                commentsWrap.insertAdjacentHTML("beforebegin", buildRatingWidget(item));
+            }
+        };
+    }
+});
 
 if (currentUser) {
     enterSite();
