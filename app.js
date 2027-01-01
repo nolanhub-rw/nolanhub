@@ -1766,6 +1766,45 @@ window.installNolanApp = async function() {
         }, 1200);
     });
 })();
+/* === CAST TO SMART TV (CHROMECAST & AIRPLAY) === */
+window.castToSmartTv = function() {
+    const body = document.getElementById("mainModalBody");
+    const vid = body ? body.querySelector("video") : null;
+
+    if (vid && vid.remote && typeof vid.remote.prompt === "function") {
+        vid.remote.prompt().catch(() => {
+            alert("Cast to Smart TV:\n• Make sure your phone/PC and Smart TV are on the same Wi-Fi.\n• Tap Chrome menu (⋮) -> 'Cast...' or use Screen Mirroring.");
+        });
+        return;
+    }
+
+    if (vid && typeof vid.webkitShowPlaybackTargetPicker === "function") {
+        vid.webkitShowPlaybackTargetPicker();
+        return;
+    }
+
+    alert("📺 Watch NolanHub on Your Smart TV:\n\n1. Connect your Phone/PC and Smart TV to the same Wi-Fi.\n2. Android: Swipe down Quick Settings -> tap 'Cast' or 'Smart View'.\n3. iPhone / iPad: Open Control Center -> tap 'Screen Mirroring' (AirPlay).\n4. PC (Chrome): Click the 3 dots (⋮) top-right -> 'Save and share' -> 'Cast...'.");
+};
+
+const prevWatchCast = window.openMediaDetails;
+if (typeof prevWatchCast === "function") {
+    window.openMediaDetails = function(id, partIndex, selectedSeason) {
+        prevWatchCast(id, partIndex, selectedSeason);
+        const body = document.getElementById("mainModalBody");
+        if (body && !body.querySelector(".nh-cast-tv-btn")) {
+            const topBar = body.firstElementChild;
+            if (topBar) {
+                const cBtn = document.createElement("button");
+                cBtn.type = "button";
+                cBtn.className = "btn-dark nh-cast-tv-btn";
+                cBtn.style.cssText = "padding:5px 12px;font-size:12px;border-color:#fbbf24;color:#fbbf24;margin-right:8px;cursor:pointer;";
+                cBtn.innerText = "📺 Cast to TV";
+                cBtn.onclick = castToSmartTv;
+                topBar.insertBefore(cBtn, topBar.firstChild);
+            }
+        }
+    };
+}
 if (currentUser) {
     enterSite();
 }
