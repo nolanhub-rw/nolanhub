@@ -2344,6 +2344,27 @@ if (typeof prevSongRate === "function") {
         };
     }
 })();
+/* === NOLANHUB AUTO-WATERMARK BRANDING ON POSTERS & ARTICLES === */
+(function initNolanAutoWatermark() {
+    function applyBrandWatermarks() {
+        document.querySelectorAll(".card-poster, .nh-nhero").forEach(box => {
+            if (box.querySelector(".nh-wm-tag")) return;
+            const wm = document.createElement("span");
+            wm.className = "nh-wm-tag";
+            wm.style.cssText = "position:absolute;bottom:7px;right:7px;z-index:3;background:rgba(8,9,12,0.72);backdrop-filter:blur(3px);border:1px solid rgba(255,255,255,0.16);color:#fff;font-size:9px;font-weight:900;letter-spacing:0.4px;padding:2px 6px;border-radius:5px;pointer-events:none;display:inline-flex;align-items:center;gap:3px;";
+            wm.innerHTML = `<span style="color:#e50914;">●</span> NolanHub`;
+            box.appendChild(wm);
+        });
+    }
+
+    const prevRenderAllWm = window.renderAll;
+    if (typeof prevRenderAllWm === "function") {
+        window.renderAll = function() {
+            prevRenderAllWm();
+            applyBrandWatermarks();
+        };
+    }
+})();
 
 if (currentUser) {
     enterSite();
