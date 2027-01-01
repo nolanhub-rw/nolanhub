@@ -1616,6 +1616,65 @@ window.installNolanApp = async function() {
         alert("Install NolanHub App:\n• Android (Chrome): Tap 3 dots (⋮) -> 'Install app' or 'Add to Home screen'.\n• iPhone (Safari): Tap Share (↑) -> 'Add to Home Screen'.\n• PC (Chrome/Edge): Click the Install icon in the top address bar.");
     }
 };
+/* === BACKGROUND AUDIO & LOCK SCREEN MEDIA SESSION (SPOTIFY / BOOMPLAY STYLE) === */
+function toDirectAudioUrl(url) {
+    if (!url) return "";
+    const m = url.match(/\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (m && m[1]) return "https://google.com" + m[1];
+    return url;
+}
+
+const origPlaySongFn = window.playSong;
+if (typeof origPlaySongFn === "function") {
+    window.playSong = function(id, mode) {
+        origPlaySongFn(id, mode);
+        const songs = allMedia.filter(m => m.type === "music");
+        const curIdx = songs.findIndex(m => m.id === id);
+        const item = songs[curIdx] || allMedia.find(m => m.id === id);
+        if (!item) return;
+
+        // Upgrade Audio Mode to Native Lock-Screen Compatible Audio when Audio Link is provided
+        if (mode === "audio" && item.audioLink) {
+            const directAudio = toDirectAudioUrl(item.audioLink);
+            const modalBody = document.getElementById("mainModalBody");
+            const frameWrap = modalBody ? modalBody.querySelector("iframe") : null;
+            if (frameWrap && frameWrap.parentElement) {
+                frameWrap.parentElement.innerHTML = `<audio id="nhNativeAudio" controls autoplay style="width:100%;margin-top:22px;"><source src="${directAudio}"></audio>`;
+                const audioEl = document.getElementById("nhNativeAudio");
+                if (audioEl && songs.length > 1) {
+                    audioEl.addEventListener("ended", function() {
+                        const nextTrack = songs[(curIdx + 1) % songs.length];
+                        if (nextTrack) window.playSong(nextTrack.id, "audio");
+                    });
+                }
+            }
+        }
+
+        // Register Lock-Screen Controls & Cover Art (Media Session API)
+        if ("mediaSession" in navigator) {
+            navigator.mediaSession.metadata = new MediaMetadata({
+                title: item.title || "NolanHub Track",
+                artist: item.creator || "Rwandan Artist",
+                album: "NolanHub Music",
+                artwork: item.image ? [
+                    { src: item.image, sizes: "192x192", type: "image/jpeg" },
+                    { src: item.image, sizes: "512x512", type: "image/jpeg" }
+                ] : []
+            });
+
+            if (songs.length > 1) {
+                navigator.mediaSession.setActionHandler("previoustrack", function() {
+                    const prev = songs[(curIdx - 1 + songs.length) % songs.length];
+                    if (prev) window.playSong(prev.id, "audio");
+                });
+                navigator.mediaSession.setActionHandler("nexttrack", function() {
+                    const next = songs[(curIdx + 1) % songs.length];
+                    if (next) window.playSong(next.id, "audio");
+                });
+            }
+        }
+    };
+}
 if (currentUser) {
     enterSite();
 }
