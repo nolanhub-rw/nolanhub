@@ -2003,26 +2003,25 @@ if (typeof prevSongRate === "function") {
         };
     }
 });
-/* === DUAL COMMUNITY POLLS: MOVIE OF THE WEEK (GOLD BADGE) + WEEKEND REQUEST POLL === */
+/* === DUAL COMMUNITY POLLS: PERSISTENT UNTIL ADMIN RESETS + ABOVE FOOTER === */
 (function initDualCommunityPolls() {
-    function getWeekKey() {
-        const d = new Date();
-        const onejan = new Date(d.getFullYear(), 0, 1);
-        const week = Math.ceil((((d - onejan) / 86400000) + onejan.getDay() + 1) / 7);
-        return d.getFullYear() + "_W" + week;
-    }
-
     window.castWeeklyVote = async function(movieId) {
-        const wk = getWeekKey();
-        const votedKey = "nhVoted_" + wk;
+        let roundId = "r1";
+        try {
+            const rRes = await fetch(DB_URL + "/pollsMeta/weeklyRound.json");
+            const rVal = await rRes.json();
+            if (rVal) roundId = rVal;
+        } catch (e) {}
+
+        const votedKey = "nhVoted_" + roundId;
         if (localStorage.getItem(votedKey)) {
-            alert("You have already voted for Movie of the Week!");
+            alert("You have already voted in this round!");
             return;
         }
         try {
-            const res = await fetch(DB_URL + "/weeklyPoll/" + wk + "/" + movieId + ".json");
+            const res = await fetch(DB_URL + "/weeklyPoll/" + roundId + "/" + movieId + ".json");
             const cur = (await res.json()) || 0;
-            await fetch(DB_URL + "/weeklyPoll/" + wk + "/" + movieId + ".json", {
+            await fetch(DB_URL + "/weeklyPoll/" + roundId + "/" + movieId + ".json", {
                 method: "PUT",
                 body: JSON.stringify(Number(cur) + 1)
             });
@@ -2031,36 +2030,63 @@ if (typeof prevSongRate === "function") {
         } catch (e) {}
     };
 
+    window.resetWeeklyChoicePoll = async function() {
+        if (!isSuperAdmin()) return;
+        if (!confirm("Reset all votes for People's Choice: Movie of the Week and start a fresh round?")) return;
+        const newRound = "r_" + Date.now();
+        await fetch(DB_URL + "/pollsMeta/weeklyRound.json", {
+            method: "PUT",
+            body: JSON.stringify(newRound)
+        });
+        renderBothPolls();
+        alert("Movie of the Week votes have been reset!");
+    };
+
     window.editWeekendPollOptions = async function() {
         if (!isSuperAdmin()) return;
-        const wk = getWeekKey();
         const input = prompt(
-            "Enter 2 to 4 Movie Titles for this Weekend Poll (separated by commas):",
+            "Enter 2 to 4 Movie Titles for Weekend Poll (separated by commas):",
             "Avatar 3 (Agasobanuye), Squid Game Season 3, Gladiator II"
         );
         if (!input || !input.trim()) return;
         const titles = input.split(",").map(s => s.trim()).filter(Boolean).slice(0, 4);
         if (titles.length < 2) return alert("Please enter at least 2 movie titles separated by a comma!");
 
-        await fetch(DB_URL + "/weekendPollConfig/" + wk + ".json", {
-            method: "PUT",
-            body: JSON.stringify(titles)
-        });
+        const newWkndRound = "wk_" + Date.now();
+        await Promise.all([
+            fetch(DB_URL + "/weekendPollConfig/active.json", { method: "PUT", body: JSON.stringify(titles) }),
+            fetch(DB_URL + "/pollsMeta/wkndRound.json", { method: "PUT", body: JSON.stringify(newWkndRound) })
+        ]);
         renderBothPolls();
-        alert("Weekend Poll updated!");
+        alert("Weekend Poll updated and votes reset for the new options!");
+    };
+
+    window.resetWeekendOnlyVotes = async function() {
+        if (!isSuperAdmin()) return;
+        if (!confirm("Reset all votes for Weekend Movie Poll?")) return;
+        const newWkndRound = "wk_" + Date.now();
+        await fetch(DB_URL + "/pollsMeta/wkndRound.json", { method: "PUT", body: JSON.stringify(newWkndRound) });
+        renderBothPolls();
+        alert("Weekend Movie Poll votes have been reset!");
     };
 
     window.castWeekendVote = async function(optIndex) {
-        const wk = getWeekKey();
-        const votedKey = "nhWkndVoted_" + wk;
+        let wkndRound = "wk1";
+        try {
+            const rRes = await fetch(DB_URL + "/pollsMeta/wkndRound.json");
+            const rVal = await rRes.json();
+            if (rVal) wkndRound = rVal;
+        } catch (e) {}
+
+        const votedKey = "nhWkndVoted_" + wkndRound;
         if (localStorage.getItem(votedKey) !== null) {
-            alert("You have already voted for this Weekend's movie!");
+            alert("You have already voted in this Weekend Poll!");
             return;
         }
         try {
-            const res = await fetch(DB_URL + "/weekendPollVotes/" + wk + "/opt_" + optIndex + ".json");
+            const res = await fetch(DB_URL + "/weekendPollVotes/" + wkndRound + "/opt_" + optIndex + ".json");
             const cur = (await res.json()) || 0;
-            await fetch(DB_URL + "/weekendPollVotes/" + wk + "/opt_" + optIndex + ".json", {
+            await fetch(DB_URL + "/weekendPollVotes/" + wkndRound + "/opt_" + optIndex + ".json", {
                 method: "PUT",
                 body: JSON.stringify(Number(cur) + 1)
             });
@@ -2071,7 +2097,13 @@ if (typeof prevSongRate === "function") {
 
     async function renderBothPolls() {
         const lbSec = document.getElementById("leaderboardSec");
+        const footer = document.querySelector("footer");
         if (!lbSec) return;
+
+        // Ensure leaderboard & polls sit cleanly ABOVE footer
+        if (footer && lbSec.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_PRECEDING) {
+            footer.parentNode.insertBefore(lbSec, footer);
+        }
 
         let pollWrap = document.getElementById("nhWeeklyPollWrap");
         if (!pollWrap) {
@@ -2081,18 +2113,24 @@ if (typeof prevSongRate === "function") {
             lbSec.insertBefore(pollWrap, lbSec.firstChild);
         }
 
-        const wk = getWeekKey();
         const candidates = allMedia.filter(m => m.title && (m.type || "movie") !== "music").slice(0, 4);
 
+        let roundId = "r1";
+        let wkndRound = "wk1";
         let votesMap = {};
         let wkndOptions = ["Avatar 3 (Agasobanuye)", "Squid Game Season 3", "Gladiator II"];
         let wkndVotes = {};
 
         try {
+            const metaRes = await fetch(DB_URL + "/pollsMeta.json");
+            const meta = (await metaRes.json()) || {};
+            if (meta.weeklyRound) roundId = meta.weeklyRound;
+            if (meta.wkndRound) wkndRound = meta.wkndRound;
+
             const [v1, cfg, v2] = await Promise.all([
-                fetch(DB_URL + "/weeklyPoll/" + wk + ".json"),
-                fetch(DB_URL + "/weekendPollConfig/" + wk + ".json"),
-                fetch(DB_URL + "/weekendPollVotes/" + wk + ".json")
+                fetch(DB_URL + "/weeklyPoll/" + roundId + ".json"),
+                fetch(DB_URL + "/weekendPollConfig/active.json"),
+                fetch(DB_URL + "/weekendPollVotes/" + wkndRound + ".json")
             ]);
             votesMap = (await v1.json()) || {};
             const cfgData = await cfg.json();
@@ -2130,19 +2168,22 @@ if (typeof prevSongRate === "function") {
             if (v > wkndMax) { wkndMax = v; wkndWinner = idx; }
         });
 
-        const userVotedId = localStorage.getItem("nhVoted_" + wk);
-        const userWkndChoice = localStorage.getItem("nhWkndVoted_" + wk);
+        const userVotedId = localStorage.getItem("nhVoted_" + roundId);
+        const userWkndChoice = localStorage.getItem("nhWkndVoted_" + wkndRound);
 
         pollWrap.innerHTML = `
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;">
                 ${candidates.length >= 2 ? `
                 <div style="background:linear-gradient(155deg,#1a1410 0%,#0e111a 100%);border:1px solid rgba(251,191,36,0.35);border-radius:18px;padding:18px;box-shadow:0 14px 35px rgba(0,0,0,0.7);">
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
                         <div>
                             <h3 style="font-size:17px;font-weight:900;color:#fff;margin-bottom:2px;">🏆 People's Choice: Movie of the Week</h3>
                             <p style="font-size:11.5px;color:#cbd5e1;">Winner earns the <strong style="color:#fbbf24;">Gold Badge</strong>!</p>
                         </div>
-                        <span style="background:rgba(251,191,36,0.14);color:#fbbf24;border:1px solid rgba(251,191,36,0.35);font-size:11px;font-weight:800;padding:3px 9px;border-radius:20px;">${totalVotes} Votes</span>
+                        <div style="display:flex;align-items:center;gap:6px;">
+                            <span style="background:rgba(251,191,36,0.14);color:#fbbf24;border:1px solid rgba(251,191,36,0.35);font-size:11px;font-weight:800;padding:3px 9px;border-radius:20px;">${totalVotes} Votes</span>
+                            ${isSuperAdmin() ? `<button type="button" onclick="resetWeeklyChoicePoll()" class="btn-dark" style="padding:4px 9px;font-size:10.5px;border-color:#e50914;color:#ff5c66;">🔄 Reset</button>` : ""}
+                        </div>
                     </div>
                     <div style="display:flex;flex-direction:column;gap:8px;">
                         ${candidates.map(c => {
@@ -2179,7 +2220,7 @@ if (typeof prevSongRate === "function") {
                         </div>
                         <div style="display:flex;align-items:center;gap:6px;">
                             <span style="background:rgba(56,189,248,0.14);color:#38bdf8;border:1px solid rgba(56,189,248,0.35);font-size:11px;font-weight:800;padding:3px 9px;border-radius:20px;">${wkndTotal} Votes</span>
-                            ${isSuperAdmin() ? `<button type="button" onclick="editWeekendPollOptions()" class="btn-dark" style="padding:4px 9px;font-size:10.5px;border-color:#fbbf24;color:#fbbf24;">✏️ Edit</button>` : ""}
+                            ${isSuperAdmin() ? `<button type="button" onclick="editWeekendPollOptions()" class="btn-dark" style="padding:4px 9px;font-size:10.5px;border-color:#fbbf24;color:#fbbf24;">✏️ Edit</button><button type="button" onclick="resetWeekendOnlyVotes()" class="btn-dark" style="padding:4px 9px;font-size:10.5px;border-color:#e50914;color:#ff5c66;">🔄 Reset</button>` : ""}
                         </div>
                     </div>
                     <div style="display:flex;flex-direction:column;gap:8px;">
@@ -2216,62 +2257,6 @@ if (typeof prevSongRate === "function") {
         window.renderAll = function() {
             prevRenderAllDual();
             renderBothPolls();
-        };
-    }
-})();
-/* === COMING SOON & TRAILERS TAB (CLEAN INTEGRATION) === */
-(function initComingSoonTab() {
-    const prevRenderMoviesCS = window.renderMovies;
-    if (typeof prevRenderMoviesCS === "function") {
-        window.renderMovies = function(movies) {
-            // Filter if Coming Soon tab is active
-            let listToPass = movies;
-            if (activeMovieTab === "COMING_SOON") {
-                listToPass = movies.filter(m => (m.genre || "").toUpperCase().indexOf("COMING") !== -1);
-            }
-
-            prevRenderMoviesCS(activeMovieTab === "COMING_SOON" ? movies : listToPass);
-
-            const pills = document.getElementById("interpreterPills");
-            if (pills && !pills.querySelector("[data-tab='COMING_SOON']")) {
-                const csBtn = document.createElement("button");
-                csBtn.className = "pill " + (activeMovieTab === "COMING_SOON" ? "active" : "");
-                csBtn.setAttribute("data-tab", "COMING_SOON");
-                csBtn.innerText = "⏳ Coming Soon";
-                csBtn.onclick = function() {
-                    activeMovieTab = "COMING_SOON";
-                    renderAll();
-                };
-                pills.appendChild(csBtn);
-            }
-
-            if (activeMovieTab === "COMING_SOON") {
-                const grid = document.getElementById("moviesGrid");
-                if (grid) {
-                    if (!listToPass.length) {
-                        grid.innerHTML = `<p style="color:#9ca3af;font-size:14px;">No upcoming trailers posted yet. Add a movie with Genre "COMING SOON" in Admin Panel!</p>`;
-                    } else {
-                        grid.innerHTML = listToPass.map(m => `
-                            <div class="card">
-                                <div class="card-poster" onclick="openMediaDetails('${m.id}', 0)">
-                                    <span class="card-badge" style="background:#f59e0b;color:#000;">⏳ TRAILER</span>
-                                    <img src="${m.image}" loading="lazy">
-                                </div>
-                                <div class="card-body">
-                                    <div>
-                                        <div class="card-title">${m.title}</div>
-                                        <div class="card-meta">${m.creator || "Coming Soon"}</div>
-                                    </div>
-                                    <div class="card-btns">
-                                        <button class="btn-red" onclick="openMediaDetails('${m.id}', 0)">▶ Watch Trailer</button>
-                                        <button class="btn-dark" onclick="toggleFavorite('${m.id}')">❤️</button>
-                                    </div>
-                                </div>
-                            </div>
-                        `).join("");
-                    }
-                }
-            }
         };
     }
 })();
