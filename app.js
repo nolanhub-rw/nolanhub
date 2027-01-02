@@ -2475,6 +2475,37 @@ if (typeof prevSongRate === "function") {
         };
     }
 })();
+/* === AUTO-LANDSCAPE ORIENTATION ON FULLSCREEN (MOBILE CINEMA MODE) === */
+(function initAutoLandscapeFullscreen() {
+    function lockLandscape() {
+        if (screen.orientation && screen.orientation.lock) {
+            screen.orientation.lock("landscape").catch(function() {});
+        }
+    }
+
+    function unlockOrientation() {
+        if (screen.orientation && screen.orientation.unlock) {
+            try { screen.orientation.unlock(); } catch (e) {}
+        }
+    }
+
+    // Listen whenever any fullscreen opens or closes (including iframe fullscreen)
+    document.addEventListener("fullscreenchange", function() {
+        if (document.fullscreenElement) {
+            lockLandscape();
+        } else {
+            unlockOrientation();
+        }
+    });
+
+    // Also trigger landscape directly when tapping NolanHub's custom Fullscreen button
+    document.addEventListener("click", function(e) {
+        const btn = e.target && e.target.closest ? e.target.closest("button") : null;
+        if (btn && (btn.innerText || "").includes("Fullscreen")) {
+            setTimeout(lockLandscape, 150);
+        }
+    });
+})();
 
 if (currentUser) {
     enterSite();
