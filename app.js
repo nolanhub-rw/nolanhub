@@ -2506,6 +2506,218 @@ if (typeof prevSongRate === "function") {
         }
     });
 })();
+/* === ADMIN WEBSITE ANALYTICS STUDIO (REAL-TIME FIREBASE METRICS) === */
+(function initAdminAnalyticsStudio() {
+    // 1. Track real visitor device & traffic source silently in background
+    (function recordVisitTelemetry() {
+        if (sessionStorage.getItem("nhVisitLogged")) return;
+        sessionStorage.setItem("nhVisitLogged", "1");
+
+        const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+        const deviceKey = isMobile ? "mobile" : "desktop";
+
+        const ref = (document.referrer || "").toLowerCase();
+        const search = (window.location.search || "").toLowerCase();
+        let sourceKey = "direct";
+        if (search.indexOf("watch=") !== -1 || search.indexOf("song=") !== -1 || search.indexOf("news=") !== -1 || ref.indexOf("whatsapp") !== -1 || ref.indexOf("instagram") !== -1 || ref.indexOf("tiktok") !== -1 || ref.indexOf("facebook") !== -1) {
+            sourceKey = "social";
+        } else if (ref.indexOf("google.") !== -1 || ref.indexOf("bing.") !== -1) {
+            sourceKey = "google";
+        }
+
+        const dayKey = new Date().toISOString().slice(0, 10);
+
+        fetch(DB_URL + "/analytics.json").then(r => r.json()).then(data => {
+            const cur = data || {};
+            const dev = cur.devices || { mobile: 0, desktop: 0 };
+            const src = cur.sources || { direct: 0, social: 0, google: 0 };
+            const daily = cur.daily || {};
+
+            dev[deviceKey] = (Number(dev[deviceKey]) || 0) + 1;
+            src[sourceKey] = (Number(src[sourceKey]) || 0) + 1;
+            daily[dayKey] = (Number(daily[dayKey]) || 0) + 1;
+
+            fetch(DB_URL + "/analytics.json", {
+                method: "PATCH",
+                body: JSON.stringify({ devices: dev, sources: src, daily: daily })
+            });
+        }).catch(() => {});
+    })();
+
+    // 2. Render full Analytics Studio view inside Admin Modal
+    window.renderAdminAnalyticsView = async function() {
+        if (!isSuperAdmin()) return;
+        const body = document.getElementById("mainModalBody");
+        if (!body) return;
+
+        let analyticsData = { devices: { mobile: 1, desktop: 0 }, sources: { direct: 1, social: 0, google: 0 }, daily: {} };
+        try {
+            const res = await fetch(DB_URL + "/analytics.json");
+            const json = await res.json();
+            if (json) analyticsData = json;
+        } catch (e) {}
+
+        const now = Date.now();
+        const liveNow = allUsers.filter(u => u.lastActive && (now - u.lastActive) < 45000).length;
+        const mediaViews = allMedia.reduce((sum, m) => sum + (Number(m.views) || 0), 0);
+        const newsViews = allNews.reduce((sum, n) => sum + (Number(n.views) || 0), 0);
+        const totalViews = mediaViews + newsViews;
+
+        const totalSec = allUsers.reduce((sum, u) => sum + (Number(u.secondsSpent) || 0), 0);
+        const totalHrs = (totalSec / 3600).toFixed(1);
+        const avgMin = allUsers.length ? Math.round((totalSec / allUsers.length) / 60) : 0;
+
+        const returningUsers = allUsers.filter(u => ((Number(u.moviesWatched) || 0) + (Number(u.seriesWatched) || 0) + (Number(u.songsPlayed) || 0)) > 1).length;
+        const returningPct = allUsers.length ? Math.round((returningUsers / allUsers.length) * 100) : 0;
+
+        // Top 5 Viewed Content (Media + News combined)
+        const combinedContent = [
+            ...allMedia.map(m => ({ title: m.title, image: m.image, views: Number(m.views) || 0, tag: m.type === "music" ? "🎵 Music" : (m.type === "series" ? "📺 Series" : "🎬 Movie") })),
+            ...allNews.map(n => ({ title: n.title, image: n.image, views: Number(n.views) || 0, tag: "📰 News" }))
+        ].sort((a, b) => b.views - a.views).slice(0, 5);
+
+        // Devices & Sources percentages
+        const dev = analyticsData.devices || { mobile: 1, desktop: 0 };
+        const devTotal = (Number(dev.mobile) || 0) + (Number(dev.desktop) || 0) || 1;
+        const mobPct = Math.round(((Number(dev.mobile) || 0) / devTotal) * 100);
+        const deskPct = 100 - mobPct;
+
+        const src = analyticsData.sources || { direct: 1, social: 0, google: 0 };
+        const srcTotal = (Number(src.direct) || 0) + (Number(src.social) || 0) + (Number(src.google) || 0) || 1;
+        const dirPct = Math.round(((Number(src.direct) || 0) / srcTotal) * 100);
+        const socPct = Math.round(((Number(src.social) || 0) / srcTotal) * 100);
+        const gooPct = Math.max(0, 100 - dirPct - socPct);
+
+        // Last 7 days bar chart
+        const dailyMap = analyticsData.daily || {};
+        const last7 = [];
+        for (let i = 6; i >= 0; i--) {
+            const d = new Date(Date.now() - i * 86400000);
+            const k = d.toISOString().slice(0, 10);
+            const lbl = d.toLocaleDateString("en-US", { weekday: "short" });
+            last7.push({ label: lbl, val: Number(dailyMap[k]) || 0 });
+        }
+        const maxDay = Math.max(1, ...last7.map(x => x.val));
+
+        body.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+                <div>
+                    <h2 style="font-size:20px;font-weight:900;color:#fff;margin:0;">📈 NolanHub Website Analytics</h2>
+                    <div style="font-size:11.5px;color:#9ca3af;">Real-time audience, watch time &amp; content performance</div>
+                </div>
+                <div style="display:flex;gap:8px;">
+                    <button class="btn-dark" onclick="openAdminDashboard('dashboard')">← Back to Panel</button>
+                    <button class="btn-red" onclick="closeMainModal()">✕ Close</button>
+                </div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px;">
+                <div style="background:linear-gradient(145deg,#2a0d14,#11141f);border:1px solid rgba(229,9,20,0.4);border-radius:14px;padding:13px;">
+                    <div style="font-size:11px;color:#fca5a5;font-weight:800;">👁 TOTAL CONTENT VIEWS</div>
+                    <div style="font-size:24px;font-weight:900;color:#fff;margin:3px 0;">${totalViews.toLocaleString()}</div>
+                    <div style="font-size:11px;color:#25D366;font-weight:700;">Media (${mediaViews}) + News (${newsViews})</div>
+                </div>
+                <div style="background:linear-gradient(145deg,#0b291e,#11141f);border:1px solid rgba(37,211,102,0.4);border-radius:14px;padding:13px;">
+                    <div style="font-size:11px;color:#86efac;font-weight:800;">🟢 LIVE VISITORS NOW</div>
+                    <div style="font-size:24px;font-weight:900;color:#fff;margin:3px 0;">${liveNow} <span style="font-size:12px;color:#25D366;">Online</span></div>
+                    <div style="font-size:11px;color:#cbd5e1;">Total Members: <strong>${allUsers.length}</strong></div>
+                </div>
+                <div style="background:linear-gradient(145deg,#0f1f3d,#11141f);border:1px solid rgba(56,189,248,0.4);border-radius:14px;padding:13px;">
+                    <div style="font-size:11px;color:#7dd3fc;font-weight:800;">⏱ TOTAL WATCH TIME</div>
+                    <div style="font-size:24px;font-weight:900;color:#fff;margin:3px 0;">${totalHrs} hrs</div>
+                    <div style="font-size:11px;color:#cbd5e1;">Avg. per member: <strong>${avgMin} mins</strong></div>
+                </div>
+                <div style="background:linear-gradient(145deg,#2b1d0a,#11141f);border:1px solid rgba(251,191,36,0.4);border-radius:14px;padding:13px;">
+                    <div style="font-size:11px;color:#fde047;font-weight:800;">🔄 RETURNING MEMBERS</div>
+                    <div style="font-size:24px;font-weight:900;color:#fff;margin:3px 0;">${returningPct}%</div>
+                    <div style="font-size:11px;color:#cbd5e1;">${returningUsers} loyal repeat fans</div>
+                </div>
+            </div>
+
+            <div style="background:#0c0e14;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:14px;margin-bottom:14px;">
+                <div style="font-size:13px;font-weight:900;color:#fff;margin-bottom:10px;">📊 7-Day Visitor Trend</div>
+                <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:8px;align-items:end;height:95px;padding-top:10px;">
+                    ${last7.map(d => {
+                        const hPct = Math.max(12, Math.round((d.val / maxDay) * 100));
+                        return `<div style="display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end;">
+                            <span style="font-size:10px;color:#fbbf24;font-weight:800;margin-bottom:3px;">${d.val}</span>
+                            <div style="width:100%;max-width:28px;height:${hPct}%;background:linear-gradient(180deg,#e50914,#fbbf24);border-radius:6px 6px 2px 2px;"></div>
+                            <span style="font-size:10px;color:#9ca3af;margin-top:4px;">${d.label}</span>
+                        </div>`;
+                    }).join("")}
+                </div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:14px;">
+                <div style="background:#0c0e14;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:14px;">
+                    <div style="font-size:13px;font-weight:900;color:#fff;margin-bottom:10px;">📱 Devices Used</div>
+                    <div style="margin-bottom:8px;">
+                        <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><span>📱 Mobile Phones</span><strong style="color:#fbbf24;">${mobPct}%</strong></div>
+                        <div style="height:6px;background:#1e2230;border-radius:4px;overflow:hidden;"><div style="width:${mobPct}%;height:100%;background:#fbbf24;"></div></div>
+                    </div>
+                    <div>
+                        <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><span>💻 Desktop / Laptop</span><strong style="color:#38bdf8;">${deskPct}%</strong></div>
+                        <div style="height:6px;background:#1e2230;border-radius:4px;overflow:hidden;"><div style="width:${deskPct}%;height:100%;background:#38bdf8;"></div></div>
+                    </div>
+                </div>
+
+                <div style="background:#0c0e14;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:14px;">
+                    <div style="font-size:13px;font-weight:900;color:#fff;margin-bottom:10px;">🌐 Traffic Sources</div>
+                    <div style="margin-bottom:7px;">
+                        <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;"><span>🔗 Direct Link</span><strong style="color:#e50914;">${dirPct}%</strong></div>
+                        <div style="height:5px;background:#1e2230;border-radius:4px;overflow:hidden;"><div style="width:${dirPct}%;height:100%;background:#e50914;"></div></div>
+                    </div>
+                    <div style="margin-bottom:7px;">
+                        <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;"><span>📲 Social / WhatsApp</span><strong style="color:#25D366;">${socPct}%</strong></div>
+                        <div style="height:5px;background:#1e2230;border-radius:4px;overflow:hidden;"><div style="width:${socPct}%;height:100%;background:#25D366;"></div></div>
+                    </div>
+                    <div>
+                        <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;"><span>🔍 Google Search</span><strong style="color:#fbbf24;">${gooPct}%</strong></div>
+                        <div style="height:5px;background:#1e2230;border-radius:4px;overflow:hidden;"><div style="width:${gooPct}%;height:100%;background:#fbbf24;"></div></div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="background:#0c0e14;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:14px;">
+                <div style="font-size:13px;font-weight:900;color:#fff;margin-bottom:10px;">🏆 Top 5 Most Viewed Content (Private)</div>
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                    ${combinedContent.map((it, idx) => `
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,0.03);">
+                            <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+                                <span style="font-size:13px;font-weight:900;color:#fbbf24;width:18px;">#${idx + 1}</span>
+                                <img src="${it.image || 'logo.png'}" style="width:36px;height:36px;border-radius:6px;object-fit:cover;flex-shrink:0;">
+                                <div style="min-width:0;">
+                                    <div style="font-size:12.5px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${it.title}</div>
+                                    <div style="font-size:10.5px;color:#9ca3af;">${it.tag}</div>
+                                </div>
+                            </div>
+                            <span style="font-size:12px;font-weight:900;color:#ff5c66;flex-shrink:0;">👁 ${it.views}</span>
+                        </div>
+                    `).join("") || `<p style="color:#9ca3af;font-size:12px;">No content views recorded yet.</p>`}
+                </div>
+            </div>
+        `;
+    };
+
+    // Inject "📈 Analytics" Tab into Admin Dashboard bar
+    const prevAdminAnalytics = window.openAdminDashboard;
+    if (typeof prevAdminAnalytics === "function") {
+        window.openAdminDashboard = function(tab) {
+            prevAdminAnalytics(tab);
+            const body = document.getElementById("mainModalBody");
+            const dashTabBtn = body ? body.querySelector("button[onclick=\"openAdminDashboard('dashboard')\"]") : null;
+            if (dashTabBtn && dashTabBtn.parentElement && !body.querySelector(".nh-analytics-tab")) {
+                const aBtn = document.createElement("button");
+                aBtn.type = "button";
+                aBtn.className = "btn-dark nh-analytics-tab";
+                aBtn.style.cssText = "border-color:#fbbf24;color:#fbbf24;";
+                aBtn.innerText = "📈 Analytics";
+                aBtn.onclick = renderAdminAnalyticsView;
+                dashTabBtn.parentElement.insertBefore(aBtn, dashTabBtn.nextSibling);
+            }
+        };
+    }
+})();
 
 if (currentUser) {
     enterSite();
